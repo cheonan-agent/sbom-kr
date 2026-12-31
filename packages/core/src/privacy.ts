@@ -11,11 +11,13 @@ const PUBLIC_KEYS = new Set([
   'services', 'copyrightText',
 ])
 
+// Fixed rule locations only. Do not expand the vocabulary of the raw input scan.
+const POLICY_KEYS = new Set(['originator','manufacturer','cpe','signature','lifecycles','swid'])
 export function safeLocation(path: string): string {
   if (!path.startsWith('/')) return ''
   const safe: string[] = []
   for (const part of path.slice(1).split('/')) {
-    if (!PUBLIC_KEYS.has(part) && !/^(?:0|[1-9][0-9]{0,5})$/.test(part)) break
+    if (!PUBLIC_KEYS.has(part) && !POLICY_KEYS.has(part) && !/^(?:0|[1-9][0-9]{0,5})$/.test(part)) break
     safe.push(part)
   }
   return safe.length ? '/' + safe.join('/') : ''

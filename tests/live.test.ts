@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
-import { check } from '../packages/core/src/index.ts'
+import { check, compare } from '../packages/core/src/index.ts'
 import { parseInput } from '../packages/core/src/input.ts'
 import { PROFILES, type Doc, type Profile } from '../packages/core/src/types.ts'
 import { summary, requestMarkdown } from '../packages/reports/src/index.ts'
@@ -41,17 +41,26 @@ function verify(input: string | URL) {
     typeof part.copyrightText === 'string' && part.copyrightText.includes('@')
       ? ['/packages/' + i + '/copyrightText'] : []).sort()
   assert.equal(contacts.length, 3)
-  for (const profile of PROFILES) {
-    const report = inspect(bytes, profile)
+  const reports = PROFILES.map(profile => inspect(bytes, profile))
+  for (const report of reports) {
+    const profile = report.profile
     const strict = profile === 'skai-2026'
+    const cisa = profile === 'cisa-2026'
     assert.equal(report.productCount, 1)
     assert.equal(report.componentCount, 57)
     assert.equal(report.exitCode, strict ? 1 : 0)
     const expected = [
       ['CMP-03', 'missing', 'not_provided', 9, strict ? 'block' : 'warn'],
-      ['CMP-04', 'missing', 'not_provided', 57, strict ? 'block' : 'warn'],
-      ['CMP-05', 'missing', 'not_provided', 57, 'warn'],
+      ...(cisa ? [] : [['CMP-04', 'missing', 'not_provided', 57, strict ? 'block' : 'warn']]),
+      ['CMP-05', 'missing', 'not_provided', cisa ? 58 : 57, 'warn'],
+      ...(cisa ? [['CMP-06', 'missing', 'not_provided', 58, 'warn']] : []),
       ['DOC-01', 'unknown', 'branch_ref', 1, 'warn'],
+      ...(cisa ? [
+        ['DOC-03', 'missing', 'not_provided', 1, 'warn'],
+        ['DOC-04', 'manual', 'context_evidence', 1, 'warn'],
+        ['DOC-05', 'manual', 'revision_evidence', 1, 'warn'],
+        ['DOC-06', 'manual', 'signature_evidence', 1, 'warn'],
+      ] : []),
       ['EVD-01', 'manual', 'release_evidence', 1, 'warn'],
       ...(strict ? [['EVD-02', 'manual', 'eol_evidence', 57, 'warn']] : []),
       ['SHR-03', 'flagged', 'email', 3, 'warn'],
@@ -64,6 +73,9 @@ function verify(input: string | URL) {
     assert(isDeepStrictEqual(locations('SHR-03'), contacts),
       'contact warnings must match exactly the three copyright fields')
   }
+  const comparison = compare(bytes)
+  assert(isDeepStrictEqual(comparison.reports, reports), 'comparison changed GitHub export decisions')
+  assert(!JSON.stringify(comparison).includes('@'), 'comparison exposed a contact address')
 }
 
 const ui = process.env.SBOM_KR_UI

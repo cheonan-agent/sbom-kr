@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sbom-kr v0.3 comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "engineVersion",
+    "policyVersion",
+    "format",
+    "componentCount",
+    "productCount",
+    "exitCode",
+    "reports"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "$ref": "report.schema.json#/properties/schemaVersion"
+    },
+    "engineVersion": {
+      "$ref": "report.schema.json#/properties/engineVersion"
+    },
+    "policyVersion": {
+      "$ref": "report.schema.json#/properties/policyVersion"
+    },
+    "format": {
+      "$ref": "report.schema.json#/properties/format"
+    },
+    "componentCount": {
+      "$ref": "report.schema.json#/properties/componentCount"
+    },
+    "productCount": {
+      "$ref": "report.schema.json#/properties/productCount"
+    },
+    "excludedLockfileCount": {
+      "$ref": "report.schema.json#/properties/excludedLockfileCount"
+    },
+    "exitCode": {
+      "$ref": "report.schema.json#/properties/exitCode"
+    },
+    "reports": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        {
+          "$ref": "report.schema.json",
+          "properties": {
+            "profile": {
+              "const": "base"
+            }
+          }
+        },
+        {
+          "$ref": "report.schema.json",
+          "properties": {
+            "profile": {
+              "const": "skt-example"
+            }
+          }
+        },
+        {
+          "$ref": "report.schema.json",
+          "properties": {
+            "profile": {
+              "const": "skai-2026"
+            }
+          }
+        },
+        {
+          "$ref": "report.schema.json",
+          "properties": {
+            "profile": {
+              "const": "cisa-2026"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "if": {
+    "properties": {
+      "reports": {
+        "contains": {
+          "properties": {
+            "exitCode": {
+              "const": 1
+            }
+          },
+          "required": [
+            "exitCode"
+          ]
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "exitCode": {
+        "const": 1
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "exitCode": {
+        "const": 0
+      }
+    }
+  }
+}

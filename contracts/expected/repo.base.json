@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
-  "engineVersion": "0.2.0",
-  "policyVersion": "0.2.0",
+  "engineVersion": "0.3.0",
+  "policyVersion": "0.3.0",
   "profile": "base",
   "format": "SPDX-2.3",
   "componentCount": 1,

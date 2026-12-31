@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="SPDX 2.3 및 CycloneDX 1.6·1.7 JSON의 누락 정보와 외부 공유 주의 항목을 브라우저에서 점검하고 한국어 보완 요청서를 만드세요.">
+<meta name="description" content="SPDX 2.3 및 CycloneDX 1.6·1.7 JSON을 브라우저에서 검사하고 CISA 2026 등 네 가지 기준의 보완 항목을 비교하세요.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230e2840' d='M12 1 2 5v6q0 8 10 12 10-4 10-12V5Z'/%3E%3Cpath d='m7 12 3 3 7-7' stroke='%2391edd7' fill='none' stroke-width='2'/%3E%3C/svg%3E">
 <title>sbom-kr · SBOM 제출 전 점검</title>
@@ -16,13 +16,14 @@
 <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
 <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
 <symbol id="page" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5M8 12h8m-8 4h6"/></symbol>
+<symbol id="columns" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16M3 10h18"/></symbol>
 <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.83c-1 .4-1 1.5-1 2m0 2.8v.1"/></symbol>
 <symbol id="inbox" viewBox="0 0 24 24"><path d="M4 4h16l2 11v5H2v-5L4 4ZM2 14h6l1 2h6l1-2h6M12 1v10M8 7l4 4 4-4"/></symbol>
 </defs></svg>
-<header><div class="wrap nav"><div class="brand"><svg><use href="#shield"/></svg>sbom-kr <small>v0.2.0</small></div>
+<header><div class="wrap nav"><div class="brand"><svg><use href="#shield"/></svg>sbom-kr <small>v0.3.0</small></div>
 <div class="right"><span class="secure"><svg><use href="#lock"/></svg>로컬 전용</span><button class="quiet" id="about"><svg><use href="#help"/></svg>사용 안내</button></div></div></header>
 <main class="wrap">
-<div class="intro"><div><h1>SBOM 제출 전 점검</h1><p>제출 기준에 따라 보완할 정보와 외부 공유 전에 확인할 항목을 찾아보세요.</p></div></div>
+<div class="intro"><div><h1>SBOM 제출 전 점검</h1><p>같은 파일에서 제출 기준별로 달라지는 보완 항목과 외부 공유 전 주의할 내용을 확인하세요.</p></div></div>
 <div class="layout">
 <aside>
 <section class="box setup">
@@ -37,6 +38,7 @@
 <label><input type="radio" name="profile" value="base" checked><span><b>기본 점검</b><small>공통 품질과 정보 노출</small></span></label>
 <label><input type="radio" name="profile" value="skt-example"><span><b>SKT 공급사 예시</b><small>공개 제출 가이드 일부 반영</small></span></label>
 <label><input type="radio" name="profile" value="skai-2026"><span><b>의료기기 입찰 예시</b><small>공급자·라이선스 보완 및 지원 증빙</small></span></label>
+<label><input type="radio" name="profile" value="cisa-2026"><span><b>CISA 2026</b><small>SBOM 최소 요소 · 생산자·식별자</small></span></label>
 </fieldset></section>
 <p class="policy"><svg><use href="#lock"/></svg>검사 파일은 이 기기에서만 처리합니다. 원본을 수정하거나 서버로 전송하지 않습니다.</p>
 </aside>
@@ -44,13 +46,32 @@
 <div id="status" role="status" aria-live="polite">검사 준비 중…</div>
 <noscript>브라우저의 JavaScript를 허용하거나 오프라인 CLI를 이용하세요.</noscript>
 <div id="report" hidden>
-<div class="line resulthead"><div><div class="line title"><h2>검사 결과</h2><span id="origin"></span></div><p id="meta"></p></div>
-<div class="buttons"><button id="save-json"><svg><use href="#down"/></svg>JSON</button><button class="primary" id="request"><svg><use href="#page"/></svg>보완 요청서</button></div></div>
+<div class="line resulthead"><div class="line title"><h2 id="result-title" tabindex="-1">검사 결과</h2><span id="origin"></span></div>
+<div class="buttons">
+<button id="compare" aria-controls="comparison" aria-expanded="false"><svg><use href="#columns"/></svg><span>기준별 비교</span></button>
+<button id="save-json"><svg><use href="#down"/></svg>JSON</button>
+<button class="primary" id="request"><svg><use href="#page"/></svg>보완 요청서</button>
+<button class="primary" id="save-comparison" hidden><svg><use href="#down"/></svg>비교 JSON</button>
+</div></div>
+<p id="meta"></p>
+<p class="hint" id="cisa-scope" hidden></p>
 <div id="empty" hidden>집계된 부품이 없습니다. 수집 범위와 생성 설정을 확인하세요.</div>
+<div id="single">
 <div id="stats" role="group" aria-label="조치 유형으로 보기"></div>
 <div class="line findings"><h3 id="list-title">점검 항목</h3><button class="plain" id="all">전체 보기</button></div>
 <div id="items"></div>
 <p class="foot">숫자는 해당 유형의 규칙 수입니다. 항목을 펼치면 담당자와 파일 내 위치를 볼 수 있습니다.</p>
+</div>
+<section id="comparison" aria-labelledby="result-title" hidden>
+<p class="compare-intro">각 규칙은 가장 높은 조치 수준으로 한 번만 셉니다. 기준을 누르면 상세 결과가 열립니다.</p>
+<div id="profile-cards"></div>
+<div class="line compare-heading"><h3 id="matrix-title">규칙별 결과</h3>
+<label><input type="checkbox" id="differences">차이만 보기</label></div>
+<p class="hint" id="matrix-note">필수 보완과 검토 건수를 구분해 표시합니다. 건수를 누르면 해당 규칙이 열립니다.</p>
+<table id="matrix" aria-labelledby="matrix-title" aria-describedby="matrix-note"><thead></thead><tbody></tbody></table>
+<p class="placeholder" id="no-differences" hidden>조치 수준과 지적 건수가 다른 규칙이 없습니다.</p>
+<p class="foot">‘미적용’은 해당 기준에서 실행하지 않는 규칙입니다. ‘지적 없음’도 제출 승인이나 전체 규격 충족을 보장하지 않습니다.</p>
+</section>
 </div></div></div>
 <footer>비공식 참고용 · 납품 승인, 취약점 유무, 배포본 일치를 보증하지 않습니다.<br>
 <a href="https://github.com/cheonan-agent/sbom-kr" target="_blank" rel="noopener noreferrer">GitHub 저장소</a> · <a href="https://github.com/cheonan-agent/sbom-kr/blob/main/docs/rules.md" target="_blank" rel="noopener noreferrer">검사 기준</a> · <a href="https://github.com/cheonan-agent/sbom-kr/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">보안 안내</a></footer>
@@ -60,7 +81,8 @@
 <h3>어떤 파일을 넣나요?</h3><p>GitHub의 Insights → Dependency graph → Export SBOM에서 받은 SPDX 2.3 JSON이나 CycloneDX 1.6·1.7 JSON을 사용하세요. 납품용·저장소용 예제는 합성 데이터입니다. Express 표본은 2026년 12월 31일 GitHub 화면에서 내보내고 저작권 문구의 연락처 3곳을 대체한 재현용 자료입니다.</p>
 <h3>잠금 파일은 어떻게 처리하나요?</h3><p>파일 또는 Trivy의 npm 묶음으로 식별한 package-lock.json은 부품 수에서 뺍니다. 참조 오류와 민감정보는 계속 검사합니다. CycloneDX 1.7에서 외부 부품에 버전 범위만 있다면 실제 실행 환경의 버전을 별도로 확인하세요.</p>
 <h3>결과는 어떻게 읽나요?</h3><p>필수 보완은 선택한 정책의 차단 조건입니다. 공개 전 검토는 노출 후보, 기재 검토는 부족하거나 모호한 값입니다. 별도 확인에는 빌드 기록 같은 추가 자료가 필요합니다. 전체 표준 검증이나 취약점 진단은 하지 않습니다.</p>
-<h3>어떤 기준을 참고했나요?</h3><p>SK텔레콤 공급사 제출 가이드 1~5절과 BomLens 공개 기준, 스카이엑스 2026년 10월 30일 제안요청서 13~14쪽의 일부를 적용합니다. 공공 NIS 기본항목은 동봉된 문서에서 확인하세요.</p>
+<h3>기준별 비교는 어떻게 읽나요?</h3><p>파일 한 개를 네 가지 기준으로 점검합니다. 같은 규칙에 필수 보완과 검토가 함께 있으면 필수 보완으로 한 번만 셉니다. 검토에는 공개 전 검토, 기재 검토, 별도 확인이 포함됩니다. 차이만 보기를 켜면 적용 여부, 조치 수준 또는 지적 건수가 다른 규칙만 보입니다.</p>
+<h3>어떤 기준을 참고했나요?</h3><p>SK텔레콤 공급사 제출 가이드 1~5절과 BomLens 공개 기준, 스카이엑스 2026년 10월 30일 제안요청서 13~14쪽, CISA 2026 SBOM 최소 요소 중 일부를 참고합니다. CISA 기준은 비공식 점검이며 전자서명을 검증하지 않습니다. 공공 NIS 기본항목은 동봉된 문서에서 확인하세요.</p>
 <h3>파일이 남나요?</h3><p>초기화하면 현재 검사 데이터를 해제합니다. 직접 저장한 보고서에는 원문 값 대신 구조와 위치가 들어갑니다. 외부 전달 전 검토하세요.</p>
 </dialog>
 <dialog id="letter" aria-labelledby="letter-title">

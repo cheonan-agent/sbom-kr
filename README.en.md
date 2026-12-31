@@ -2,7 +2,9 @@
 
 Check an SBOM for missing fields and sensitive data before sending it to a customer. Generate a Korean follow-up note for each team. Your file stays on your device.
 
-[**Try the web demo**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 release**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [Offline ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [한국어](README.md)
+[**Try the v0.2.0 web demo**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 release**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [Offline ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [한국어](README.md)
+
+[Preview CISA 2026 and profile comparison in v0.3.0](#development-preview)
 
 ## Try it in 30 seconds
 
@@ -44,7 +46,31 @@ node dist/cli.mjs check contracts/inputs/supplier.cdx.json --profile skt-example
 
 Try **GitHub 실측 표본 · Express** and switch from the default to the medical procurement example. The same 57 dependencies trigger two blocking rules in the latter profile. Nine entries lack license information and all 57 lack a supplier. These results describe one export and two example policies.
 
-The three profiles are `base`, `skt-example` and `skai-2026`. The latter two illustrate selected requirements from a Korean supplier guide and a single commercial procurement document. This project is independent. It cannot certify compliance, prove binary completeness, or find all secrets or vulnerabilities.
+The stable release includes `base`, `skt-example` and `skai-2026`. The latter two illustrate selected requirements from a Korean supplier guide and a single commercial procurement document. This project is independent. It cannot certify compliance, prove binary completeness, or find all secrets or vulnerabilities.
+
+## Development preview
+
+**v0.3.0** compares one file across four profiles. GitHub Pages and the installation command above still use stable v0.2.0. Run the bundled CLI from the root of the development tree.
+
+```sh
+node dist/cli.mjs demo --compare
+```
+
+The missing supplier (`CMP-04`) triggers one warning under `base` and `skt-example` and one blocking finding under `skai-2026`. The CISA profile skips that rule and flags the producer (`CMP-06`) for review on the product and both components.
+
+- **Web** — Open the bundled `dist/sbom-kr.html` and select **기준별 비교 → 차이만 보기** to see only differences. Select a finding count to inspect the details. [Preview the comparison](verification/comparison.png)
+- **CLI** — Exit `0` means no profile blocked the file. Exit `1` means at least one did. Exit `2` means an input, execution or output error. The demo returns `1` because of the procurement example.
+
+Check the Express fixture with CISA alone, then save a four-profile comparison in a new directory.
+
+```sh
+node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile cisa-2026
+node dist/cli.mjs compare fixtures/express.redacted.spdx.json --out review-express
+```
+
+`compare` and `check <file> --compare` are equivalent. Use `--out` to save `comparison.json` and `comparison.md` or `--json` for JSON on stdout. Comparison mode rejects `--profile`.
+
+The unofficial [CISA 2026 v2.1 field mapping](docs/cisa-2026.md) covers 17 data fields. The checker looks for evidence of producers, identifiers such as PURLs and CPEs, authorship, generation context, revision numbers and dependencies. Signatures require manual review. The tool cannot verify signatures or certify compliance.
 
 ## Generator comparison and development
 
@@ -54,6 +80,6 @@ Version 0.2.0 reads Trivy’s CycloneDX 1.7 output and [distinguishes npm lockfi
 
 [Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [Release checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/SHA256SUMS)
 
-To build from source, run `npm ci --ignore-scripts --no-audit --no-fund` followed by `npm test`. Run `npm run test:web` with Chrome or Edge installed. Set `CHROME_PATH` if necessary. Both suites check the ten original SBOMs across all three profiles and require `tar.exe` on Windows or `unzip` elsewhere. Run `npm run bench` for a synthetic 5,000-component benchmark.
+After installing dependencies, run `npm test` to typecheck, build and run the Node tests. Run `npm run test:web` with Chrome or Edge installed. Set `CHROME_PATH` if necessary. Both suites in the v0.3.0 preview check the ten original SBOMs across all four profiles and require `tar.exe` on Windows or `unzip` elsewhere. See the [regression results CSV](experiments/generators/results/checks-0.3.0.csv). Run `npm run bench` for a synthetic 5,000-component benchmark.
 
 Do not submit real customer data in issues. Use synthetic examples. Project code is licensed under [Apache-2.0](LICENSE). Bundled packageurl-js uses MIT. The test fixture derives from a public GitHub export marked CC0-1.0 with contact details replaced.

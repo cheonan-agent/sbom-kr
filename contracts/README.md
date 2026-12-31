@@ -2,13 +2,14 @@
 
 [제품 안내](../README.md) · [규칙 목록](../docs/rules.md) · [GitHub 실측](../verification/README.md)
 
-입력 2개는 이 프로젝트를 위해 작성한 합성 예제다. 해시는 형식 확인용 임의 값이다. [생성기 4종의 원본 10개](../experiments/generators/README.md)는 [별도 테스트](../tests/generators.test.ts)에서 세 기준으로 검사한다.
+입력 2개는 이 프로젝트를 위해 작성한 합성 예제다. 해시는 형식 확인용 임의 값이다. [생성기 4종의 원본 10개](../experiments/generators/README.md)는 [별도 테스트](../tests/generators.test.ts)에서 네 기준으로 각각 검사하고 비교 결과와 대조한다.
 
 | 입력 | 기준 | 기대 보고서 | 확인할 판단 |
 |---|---|---|---|
 | [repo.spdx.json](inputs/repo.spdx.json) | base | [repo.base.json](expected/repo.base.json) | 제품 1개, 부품 1개. main은 버전 확인 필요. 개별 공급자의 NOASSERTION은 미확인. 종료 0 |
 | [supplier.cdx.json](inputs/supplier.cdx.json) | skt-example | [supplier.skt-example.json](expected/supplier.skt-example.json) | 공급자 1/2개 기재. 누락은 권장 보완. 홈 경로 검토. 종료 0 |
 | [같은 파일](inputs/supplier.cdx.json) | skai-2026 | [supplier.skai-2026.json](expected/supplier.skai-2026.json) 및 [문구](expected/request.ko.md) | 공급자 1건 차단, 2개 부품의 EOL 별도 확인. 종료 1 |
+| [같은 파일](inputs/supplier.cdx.json) | cisa-2026 | [supplier.cisa-2026.json](expected/supplier.cisa-2026.json) | 생산자 미기재 2건, 공급자만 기재해 생산자 확인 필요 1건. 종료 0 |
 
 ## 구현 계약
 
@@ -20,6 +21,15 @@
 - `owner`는 release(릴리스), build(빌드), supplier(공급사), legal(라이선스), security(보안)의 제안 담당이다. 이메일 주소와 개인 담당자는 넣지 않는다. 수신자가 다른 문구를 나눠 보여 준다.
 - 스키마로 검증한 뒤 의미도 시험한다. 모든 지적 ID가 `applied`에 있는지, 프로필에 따른 필수 규칙 집합이 정확한지, 모든 위치가 입력 또는 허용된 보완 위치에 해당하는지 확인한다. 위치는 문자열 오름차순으로 정렬한다. 차단이 한 건이라도 있으면 종료 1이다.
 - 이 스키마는 검사 결과를 검증한다. 입력 SPDX·CycloneDX의 전체 규격 적합성은 별도로 검증해야 한다. 검사 중 외부 참조를 내려받지 않는다.
+
+## 0.3.0 기준별 비교
+
+`node dist/cli.mjs compare contracts/inputs/supplier.cdx.json --json`은 [비교 스키마](comparison.schema.json)에 맞는 객체 하나를 출력한다. 스키마 검사기에 [단일 보고서 스키마](report.schema.json)를 `report.schema.json`으로 등록한 뒤 비교 스키마를 로드한다. [Ajv 사용 예](../tests/comparison.test.ts)를 참고한다.
+
+- 최상위에는 공통 형식·버전·건수와 `reports`, `exitCode`가 있다. `reports`는 `base`, `skt-example`, `skai-2026`, `cisa-2026` 순서의 단일 보고서 4개다. 개별 실행과 내용이 같아야 한다.
+- 예제의 각 종료 코드는 0·0·1·0이다. 하나라도 차단되면 비교 종료 코드는 1이다. 입력 또는 실행 오류는 종료 2이며 정상 비교 결과로 해석하지 않는다.
+- 표의 각 칸은 `applied`에 없으면 미적용, 적용했으나 `findings`에 없으면 지적 없음이다. 나머지는 해당 규칙의 차단 및 검토 건수를 구분한다.
+- 단일 보고서의 `schemaVersion`은 `"1"`이다. 0.3.0에서 기준명, 규칙 ID, 사유, 허용 위치가 늘었다. 새 정책을 사용하려면 고정한 스키마와 열거값을 갱신한다.
 
 ## 0.2.0 보고서 연동
 

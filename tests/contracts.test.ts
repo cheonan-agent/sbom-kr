@@ -24,6 +24,7 @@ for (const [input, profile, golden] of [
   ['repo.spdx', 'base', 'repo.base'],
   ['supplier.cdx', 'skt-example', 'supplier.skt-example'],
   ['supplier.cdx', 'skai-2026', 'supplier.skai-2026'],
+  ['supplier.cdx', 'cisa-2026', 'supplier.cisa-2026'],
 ] as const) {
   test('report schema and exact contract — ' + golden, () => {
     const bytes = read('inputs/' + input + '.json')
@@ -75,6 +76,14 @@ test('correcting component supplier clears only the related warning or block', (
     const revised = check(JSON.stringify(doc), profile)
     assertContract(revised)
     assert.equal(revised.exitCode, 0)
+    if (profile === 'cisa-2026') {
+      assert(!revised.applied.includes('CMP-04'))
+      assert.deepEqual(revised.findings.filter(f => f.id !== 'CMP-06'), original.findings.filter(f => f.id !== 'CMP-06'))
+      assert.equal(revised.findings.find(f => f.reason === 'producer_unconfirmed')?.count, 2)
+      assert.deepEqual(revised.findings.find(f => f.id === 'CMP-06' && f.state === 'missing')?.locations,
+        ['/metadata/component/manufacturer'])
+      continue
+    }
     assert.deepEqual(revised.findings, original.findings.filter(f => f.id !== 'CMP-04'))
     assert.doesNotMatch(requestMarkdown(revised, 'supplier'), /CMP-04/)
     if (profile === 'skai-2026') assert.match(requestMarkdown(revised, 'supplier'), /EVD-02/)
@@ -117,8 +126,9 @@ test('no untrusted values reach shared JSON, summary or individual Markdown requ
       assert(text.includes(id) && all.includes(id) && security.includes(id))
       assert(!supplier.includes(id))
     }
-    assert(!security.includes('CMP-04'))
-    assert(supplier.includes('CMP-04'))
+    const vendorRule = profile === 'cisa-2026' ? 'CMP-06' : 'CMP-04'
+    assert(!security.includes(vendorRule))
+    assert(supplier.includes(vendorRule))
     const renamed = check(JSON.stringify(doc).replaceAll('PRIVATE_MARKER', 'PRIVATE_RENAMED'), profile)
     assert.deepEqual(renamed, report)
   }

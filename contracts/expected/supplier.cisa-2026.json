@@ -1,0 +1,142 @@
+{
+  "schemaVersion": "1",
+  "engineVersion": "0.3.0",
+  "policyVersion": "0.3.0",
+  "profile": "cisa-2026",
+  "format": "CycloneDX-1.6",
+  "componentCount": 2,
+  "productCount": 1,
+  "applied": [
+    "CMP-01",
+    "CMP-03",
+    "CMP-05",
+    "CMP-06",
+    "CMP-07",
+    "DOC-01",
+    "DOC-02",
+    "DOC-03",
+    "DOC-04",
+    "DOC-05",
+    "DOC-06",
+    "EVD-01",
+    "REL-01",
+    "REL-02",
+    "SHR-01",
+    "SHR-02",
+    "SHR-03"
+  ],
+  "findings": [
+    {
+      "id": "CMP-03",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "legal",
+      "count": 1,
+      "locations": [
+        "/metadata/component/licenses"
+      ]
+    },
+    {
+      "id": "CMP-05",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "build",
+      "count": 1,
+      "locations": [
+        "/metadata/component/hashes"
+      ]
+    },
+    {
+      "id": "CMP-06",
+      "state": "manual",
+      "level": "warn",
+      "reason": "producer_unconfirmed",
+      "owner": "supplier",
+      "count": 1,
+      "locations": [
+        "/components/0/supplier"
+      ]
+    },
+    {
+      "id": "CMP-06",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "supplier",
+      "count": 2,
+      "locations": [
+        "/components/1/manufacturer",
+        "/metadata/component/manufacturer"
+      ]
+    },
+    {
+      "id": "CMP-07",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "build",
+      "count": 1,
+      "locations": [
+        "/metadata/component/purl"
+      ]
+    },
+    {
+      "id": "DOC-03",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        "/metadata/authors"
+      ]
+    },
+    {
+      "id": "DOC-04",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "build",
+      "count": 1,
+      "locations": [
+        "/metadata/lifecycles"
+      ]
+    },
+    {
+      "id": "DOC-06",
+      "state": "manual",
+      "level": "warn",
+      "reason": "signature_evidence",
+      "owner": "security",
+      "count": 1,
+      "locations": [
+        "/signature"
+      ]
+    },
+    {
+      "id": "EVD-01",
+      "state": "manual",
+      "level": "warn",
+      "reason": "release_evidence",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        ""
+      ]
+    },
+    {
+      "id": "SHR-02",
+      "state": "flagged",
+      "level": "warn",
+      "reason": "home_path",
+      "owner": "security",
+      "count": 1,
+      "locations": [
+        "/metadata/properties/0/value"
+      ]
+    }
+  ],
+  "exitCode": 0
+}

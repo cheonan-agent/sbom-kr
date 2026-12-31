@@ -1,11 +1,12 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Report } from '../packages/core/src/types.ts'
+import { PROFILES, type Comparison, type Report } from '../packages/core/src/types.ts'
+import { comparisonRows } from '../packages/reports/src/index.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const cli = join(root, 'dist', 'cli.mjs')
@@ -37,8 +38,11 @@ function invoke(code: number, ...args: string[]) {
 
 test('Korean CLI help and version are usable without input', () => {
   assert.match(invoke(0, '-h').stdout, /사용|도움말/)
-  assert.match(invoke(0, '--help').stdout, /check.*로컬/)
-  assert.equal(invoke(0, '--version').stdout.trim(), '0.2.0')
+  const help = invoke(0, '--help').stdout
+  assert.match(help, /check.*로컬/)
+  assert.match(help, /compare.*로컬/)
+  assert.match(help, /cisa-2026/)
+  assert.equal(invoke(0, '--version').stdout.trim(), '0.3.0')
 })
 
 test('demo and check return 0 for warnings and 1 for blocking findings', () => {
@@ -61,6 +65,77 @@ test('a credential in a canonical purl qualifier blocks the file without being e
   const report: Report = JSON.parse(invoke(1, 'check', file, '--json').stdout)
   assert.deepEqual(report.findings.filter(f => f.level === 'block').map(f => [f.id, f.locations]),
     [['SHR-01', ['/components/0/purl']]])
+  const comparison: Comparison = JSON.parse(invoke(1, 'compare', file, '--json').stdout)
+  for (const r of comparison.reports) {
+    assert.deepEqual(r.findings.find(f => f.id === 'SHR-01')?.locations, ['/components/0/purl'])
+    assert.equal(r.exitCode, 1)
+  }
+})
+
+test('compare and --compare produce the same four reports as individual profile runs', () => {
+  const file = join(inputs, 'supplier.cdx.json')
+  const json = invoke(1, 'demo', '--compare', '--json').stdout
+  assert.equal(invoke(1, 'compare', file, '--json').stdout, json)
+  assert.equal(invoke(1, 'check', file, '--json', '--compare').stdout, json)
+  const result: Comparison = JSON.parse(json)
+  assert.equal(result.exitCode, 1)
+  assert.deepEqual(result.reports.map(r => r.profile), PROFILES)
+  for (const report of result.reports) {
+    const single = invoke(report.exitCode, 'demo', '--profile', report.profile, '--json')
+    assert.deepEqual(report, JSON.parse(single.stdout))
+  }
+  const rows = comparisonRows(result)
+  assert.deepEqual(rows.map(r => r.id), [...new Set(result.reports.flatMap(r => r.applied))].sort())
+  assert.deepEqual(rows.find(r => r.id === 'CMP-04')?.cells, [
+    {status:'warn',count:1}, {status:'warn',count:1},
+    {status:'block',count:1,blocks:1}, {status:'na',count:0},
+  ])
+  assert.deepEqual(rows.find(r => r.id === 'REL-01')?.cells[0], {status:'clear',count:0})
+  const text = invoke(1, 'demo', '--compare').stdout
+  assert.match(text, /기준별 비교/)
+  assert.match(text, /CISA 2026/)
+  assert.match(text, /CMP-04 부품별 공급자.*검토 1건.*차단 1건.*미적용/)
+  assert.match(text, /지적 없음/)
+})
+
+test('comparison exits 0 for warnings alone and saves only redacted comparison files', t => {
+  const dir = sandbox(t)
+  const file = join(dir, 'PRIVATE_MARKER.json')
+  const out = join(dir, '비교 결과')
+  const doc = JSON.parse(readFileSync(join(inputs, 'supplier.cdx.json'), 'utf8'))
+  doc.components[1].supplier = {name:'PRIVATE_MARKER'}
+  doc.metadata.authors = [{name:'PRIVATE_MARKER'}]
+  doc.metadata.lifecycles = [{phase:'build'}]
+  const product = doc.metadata.component
+  product.purl = 'pkg:npm/example-app@1.2.0'
+  product.licenses = doc.components[0].licenses
+  product.hashes = doc.components[0].hashes
+  for (const item of [product, ...doc.components]) item.manufacturer = {name:'PRIVATE_MARKER'}
+  const source = JSON.stringify(doc)
+  writeFileSync(file, source)
+  const { stdout } = invoke(0, 'compare', file, '--json', '--out', out)
+  assert.equal(JSON.parse(stdout).exitCode, 0)
+  assert.deepEqual(readdirSync(out).sort(), ['comparison.json', 'comparison.md'])
+  assert.equal(readFileSync(join(out, 'comparison.json'), 'utf8'), stdout)
+  const md = readFileSync(join(out, 'comparison.md'), 'utf8')
+  assert.match(md, /\| 검사 기준 \| 기본 점검 \| SKT 공급사 예시 \| 의료기기 입찰 예시 \| CISA 2026 \|/)
+  assert.match(md, /DOC-06 작성자 서명.*미적용.*검토/)
+  assert(!/PRIVATE_MARKER|synthetic-user|demo-one|lib-two|example-app/.test(md + stdout))
+  assert.match(invoke(2, 'compare', file, '--out', out).stderr, /\[OUT\]/)
+  assert.equal(readFileSync(join(out, 'comparison.md'), 'utf8'), md)
+  assert.equal(readFileSync(file, 'utf8'), source)
+})
+
+test('comparison cells retain mixed findings while using the highest severity', t => {
+  const file = join(sandbox(t), 'input.json')
+  const doc = JSON.parse(readFileSync(join(inputs, 'supplier.cdx.json'), 'utf8'))
+  doc.components[0].purl = 'PRIVATE_MARKER'
+  delete doc.components[1].purl
+  writeFileSync(file, JSON.stringify(doc))
+  const result: Comparison = JSON.parse(invoke(1, 'compare', file, '--json').stdout)
+  const row = comparisonRows(result).find(r => r.id === 'CMP-02')
+  assert.deepEqual(row?.cells[1], {status:'block',count:2,blocks:1})
+  assert(invoke(1, 'compare', file).stdout.includes('차단 1건 / 검토 1건'))
 })
 
 test('new output directory contains a redacted report and a request without changing the input', t => {
@@ -90,6 +165,7 @@ test('I/O, invalid JSON and oversize errors never leak paths or produce a report
   assert.match(invoke(2, 'check', dir).stderr, /\[IO\]/)
   writeFileSync(file, '{"PRIVATE_MARKER":')
   assert.match(invoke(2, 'check', file, '--json', '--out', out).stderr, /\[JSON\]/)
+  assert.match(invoke(2, 'compare', file, '--json', '--out', out).stderr, /\[JSON\]/)
   assert(!existsSync(out))
   writeFileSync(file, Buffer.alloc(10 * 1024 * 1024 + 1))
   assert.match(invoke(2, 'check', file).stderr, /\[SIZE\]/)
@@ -98,9 +174,13 @@ test('I/O, invalid JSON and oversize errors never leak paths or produce a report
 
 test('ambiguous and unknown options are refused without quoting user data', () => {
   for (const args of [[], ['check'], ['demo', 'PRIVATE_MARKER'], ['check', 'x', '--unknown=PRIVATE_MARKER'],
+    ['compare'], ['compare', 'x', 'y'], ['compare', 'x', '--profile', 'base'],
+    ['compare', 'x', '--compare'], ['demo', '--compare', '--compare'],
+    ['demo', '--compare', '--profile', 'base'], ['check', 'x', '--profile=cisa-2026', '--compare'],
     ['demo', '--profile', 'base', '--profile', 'skai-2026'], ['demo', '--out']]) {
     assert.match(invoke(2, ...args).stderr, /\[USAGE\]/)
   }
   assert.match(invoke(2, 'demo', '--profile', 'PRIVATE_MARKER').stderr, /\[PROFILE\]/)
   assert.match(invoke(2, 'check', 'https://PRIVATE_MARKER.invalid/test').stderr, /\[IO\]/)
+  assert.match(invoke(2, 'compare', 'https://PRIVATE_MARKER.invalid/test').stderr, /\[IO\]/)
 })

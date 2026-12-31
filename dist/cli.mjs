@@ -1181,8 +1181,51 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 // packages/core/src/types.ts
-var PROFILES = ["base", "skt-example", "skai-2026"];
-var RULES = ["CMP-01", "CMP-02", "CMP-03", "CMP-04", "CMP-05", "DOC-01", "DOC-02", "EVD-01", "EVD-02", "REL-01", "SHR-01", "SHR-02", "SHR-03"];
+var PROFILES = ["base", "skt-example", "skai-2026", "cisa-2026"];
+var RULES = [
+  "CMP-01",
+  "CMP-02",
+  "CMP-03",
+  "CMP-04",
+  "CMP-05",
+  "CMP-06",
+  "CMP-07",
+  "DOC-01",
+  "DOC-02",
+  "DOC-03",
+  "DOC-04",
+  "DOC-05",
+  "DOC-06",
+  "EVD-01",
+  "EVD-02",
+  "REL-01",
+  "REL-02",
+  "SHR-01",
+  "SHR-02",
+  "SHR-03"
+];
+function appliedRules(profile) {
+  const cisa = profile === "cisa-2026";
+  return RULES.filter((id) => {
+    switch (id) {
+      case "CMP-02":
+      case "CMP-04":
+        return !cisa;
+      case "CMP-06":
+      case "CMP-07":
+      case "DOC-03":
+      case "DOC-04":
+      case "DOC-05":
+      case "DOC-06":
+      case "REL-02":
+        return cisa;
+      case "EVD-02":
+        return profile === "skai-2026";
+      default:
+        return true;
+    }
+  });
+}
 var InputError = class extends Error {
   code;
   constructor(code) {
@@ -1220,13 +1263,20 @@ function npmLockfile(data, spdx) {
   const has = (key, value) => data.properties.some((p) => object(p) && p.name === "aquasecurity:trivy:" + key && p.value === value);
   return has("Class", "lang-pkgs") && has("Type", "npm");
 }
-function inventory(products, candidates, relations, spdx) {
+function inventory(products, candidates, refs, spdx) {
   const roots = new Set(products);
   const components = candidates.filter((entry) => roots.has(entry) || !npmLockfile(entry.data, spdx));
-  return { products, components, relations, excludedLockfileCount: candidates.length - components.length };
+  return {
+    products,
+    components,
+    relations: refs.flags,
+    duplicateIds: refs.duplicateIds,
+    excludedLockfileCount: candidates.length - components.length
+  };
 }
 var References = class {
   ids = /* @__PURE__ */ new Set();
+  duplicateIds = /* @__PURE__ */ new Set();
   flags = [];
   report(location, reason) {
     const uncertain = reason === "field_uncertain";
@@ -1242,8 +1292,10 @@ var References = class {
   define(id, path, optional = false) {
     if (optional && id === void 0) return;
     if (typeof id !== "string" || !id.trim()) this.report(path, "malformed");
-    else if (this.ids.has(id)) this.report(path, "id_collision");
-    else this.ids.add(id);
+    else if (this.ids.has(id)) {
+      this.duplicateIds.add(id);
+      this.report(path, "id_collision");
+    } else this.ids.add(id);
   }
   // A row can reference many targets. Report just one issue, preferring a
   // definite local error over an opaque reference to a different document.
@@ -1284,7 +1336,7 @@ function spdxInventory(doc) {
   }
   const products = packages.filter(({ data }) => typeof data.SPDXID === "string" && data.SPDXID.trim() && described.has(data.SPDXID));
   const components = products.length === 1 ? packages.filter((item) => item !== products[0]) : packages;
-  return inventory(products, components, refs.flags, true);
+  return inventory(products, components, refs, true);
 }
 function cdxInventory(doc) {
   const refs = new References();
@@ -1315,7 +1367,7 @@ function cdxInventory(doc) {
   for (const { data, path } of entries(doc.dependencies, "/dependencies")) {
     refs.check([data.ref, ...data.dependsOn ?? [], ...data.provides ?? []], path, /^urn:cdx:/i);
   }
-  return inventory(products, components, refs.flags, false);
+  return inventory(products, components, refs, false);
 }
 
 // packages/core/src/fields.ts
@@ -1478,6 +1530,204 @@ function checksum({ data, path }, spdx) {
   });
 }
 
+// packages/core/src/cisa.ts
+var manual = (location, reason) => ({ state: "manual", location, reason });
+function nameIssue(value, path) {
+  const issue = field(value, path);
+  if (issue) return issue;
+  if (/^(?:unknown|unspecified|withheld|redacted|n\/a)$/i.test(value.trim())) return unclear(path);
+}
+function partyName(value) {
+  const name = value.trim().replace(/^(?:Organization|Person):\s*/i, "");
+  const at = name.lastIndexOf("(");
+  if (at >= 0 && name.endsWith(")") && name.includes("@", at)) return name.slice(0, at).trim();
+  return name;
+}
+function producer(entry, spdx) {
+  const { data, path } = entry;
+  const loc = path + (spdx ? "/originator" : "/manufacturer");
+  let issue;
+  if (spdx) {
+    const origin = data.originator;
+    issue = typeof origin === "string" ? nameIssue(partyName(origin), loc) : field(origin, loc);
+    if (!issue && !/^(?:Organization|Person):/i.test(origin.trim())) issue = unclear(loc);
+  } else {
+    issue = object(data.manufacturer) ? nameIssue(data.manufacturer.name, loc + "/name") : data.manufacturer === void 0 ? missing(loc) : invalid(loc);
+    if (data.authors !== void 0) {
+      if (!Array.isArray(data.authors) && issue) issue = invalid(path + "/authors");
+      else if (issue) {
+        for (const [i, person] of data.authors.entries()) {
+          const at = path + "/authors/" + i;
+          const problem = object(person) ? nameIssue(person.name, at + "/name") : invalid(at);
+          if (!problem) return;
+          if (issue.state === "missing") issue = problem;
+        }
+      }
+    }
+  }
+  if (!issue || issue.state !== "missing") return issue;
+  const delivery = supplier(entry, spdx);
+  if (!delivery) return manual(path + "/supplier", "producer_unconfirmed");
+  return delivery.state === "unknown" ? delivery : issue;
+}
+function cpe(value, path, type) {
+  const issue = field(value, path);
+  if (issue) return issue;
+  const text = value;
+  if (text.length > 4096 || /\s/.test(text)) return invalid(path);
+  if (type !== "cpe23type" && text.startsWith("cpe:/")) {
+    const parts2 = text.slice(5).split(":");
+    return parts2.length >= 3 && parts2.length <= 7 && /^[aho]$/.test(parts2[0]) && parts2[1] && parts2[2] && !/^[*-]$/.test(parts2[2]) ? void 0 : invalid(path);
+  }
+  if (type === "cpe22type" || !text.startsWith("cpe:2.3:")) return invalid(path);
+  const parts = text.slice(8).replace(/\\./g, "_").split(":");
+  if (parts.length !== 11 || !/^[aho]$/.test(parts[0]) || parts.some((p) => !p || p.includes("\\")) || /^[*-]$/.test(parts[2])) return invalid(path);
+}
+function identification(entry, spdx) {
+  const { data, path } = entry;
+  const purl = identifier(entry, spdx);
+  if (!purl) return;
+  let fallback;
+  if (spdx && Array.isArray(data.externalRefs)) {
+    for (const [i, ref] of data.externalRefs.entries()) {
+      if (!object(ref) || typeof ref.referenceType !== "string") continue;
+      const type = ref.referenceType.toLowerCase();
+      const at = path + "/externalRefs/" + i + "/referenceLocator";
+      if (type === "cpe22type" || type === "cpe23type") {
+        const issue = cpe(ref.referenceLocator, at, type);
+        if (!issue) return;
+        fallback = issue;
+      } else if (["swh", "gitoid", "swid", "uuid"].includes(type) && !field(ref.referenceLocator, at)) {
+        fallback ??= manual(at, "identifier_review");
+      }
+    }
+  } else if (!spdx) {
+    if (data.cpe !== void 0) {
+      fallback = cpe(data.cpe, path + "/cpe");
+      if (!fallback) return;
+    }
+    if (object(data.swid) && !field(data.swid.tagId, path + "/swid")) {
+      fallback ??= manual(path + "/swid", "identifier_review");
+    }
+    for (const key of ["swhid", "omniborId"]) {
+      if (Array.isArray(data[key]) && data[key].some((id) => !field(id, path))) {
+        fallback ??= manual(path, "identifier_review");
+      }
+    }
+  }
+  return purl.state === "missing" ? fallback ?? purl : purl;
+}
+function author(doc, spdx) {
+  const loc = spdx ? "/creationInfo/creators" : "/metadata/authors";
+  const tools = /* @__PURE__ */ new Set();
+  function normalized(value) {
+    return value.trim().toLowerCase().replace(/\s+/g, " ");
+  }
+  let issue = missing(loc);
+  function candidate(value, at) {
+    const problem = nameIssue(value, at);
+    if (problem) {
+      if (issue.state === "missing") issue = problem;
+      return false;
+    }
+    const name = normalized(value);
+    if (tools.has(name) || /^tool:/.test(name)) {
+      issue = manual(at, "author_review");
+      return false;
+    }
+    return true;
+  }
+  if (spdx) {
+    const creators = doc.creationInfo?.creators ?? [];
+    for (const creator of creators) {
+      if (!creator.startsWith("Tool:")) continue;
+      const name = normalized(creator.slice(5));
+      tools.add(name);
+      tools.add(name.replace(/[- /@]v?\d+(?:\.\d+)+.*$/, ""));
+    }
+    for (const [i, creator] of creators.entries()) {
+      if (/^(?:Person|Organization):/i.test(creator.trim()) && candidate(partyName(creator), loc + "/" + i)) return;
+    }
+  } else {
+    const meta = doc.metadata ?? {};
+    const list2 = meta.tools;
+    for (const t of Array.isArray(list2) ? list2 : [...list2?.components ?? [], ...list2?.services ?? []]) {
+      if (typeof t.name !== "string") continue;
+      const name = normalized(t.name);
+      tools.add(name);
+      if (typeof t.version === "string") {
+        for (const sep of [" ", "-", "@"]) tools.add(name + sep + normalized(t.version));
+      }
+    }
+    if (meta.manufacturer !== void 0) {
+      if (!object(meta.manufacturer)) issue = invalid("/metadata/manufacturer");
+      else if (candidate(meta.manufacturer.name, "/metadata/manufacturer/name")) return;
+    }
+    if (meta.authors !== void 0 && !Array.isArray(meta.authors)) return invalid(loc);
+    for (const [i, person] of (meta.authors ?? []).entries()) {
+      if (object(person) && candidate(person.name, loc + "/" + i + "/name")) return;
+      if (!object(person) && issue.state === "missing") issue = invalid(loc + "/" + i);
+    }
+  }
+  return issue;
+}
+var buildPhases = /* @__PURE__ */ new Set(["pre-build", "build", "post-build"]);
+var otherPhases = /* @__PURE__ */ new Set(["design", "operations", "discovery", "decommission"]);
+function context(doc, spdx) {
+  if (spdx) return manual("/creationInfo", "context_evidence");
+  const loc = "/metadata/lifecycles";
+  const stages = doc.metadata?.lifecycles;
+  if (stages === void 0 || Array.isArray(stages) && !stages.length) return missing(loc);
+  if (!Array.isArray(stages)) return invalid(loc);
+  let review = false;
+  for (const stage of stages) {
+    if (!object(stage)) continue;
+    if (stage.name === void 0 && buildPhases.has(stage.phase)) return;
+    if (stage.name === void 0 && otherPhases.has(stage.phase)) review = true;
+    if (stage.phase === void 0 && !nameIssue(stage.name, loc)) review = true;
+  }
+  return review ? manual(loc, "context_evidence") : invalid(loc);
+}
+function revision(doc, spdx) {
+  if (spdx) return manual("", "revision_evidence");
+  if (doc.version === void 0) return missing("/version");
+  if (!Number.isSafeInteger(doc.version) || doc.version < 1) return invalid("/version");
+}
+function signature(doc, spdx) {
+  if (spdx || doc.signature === void 0) return manual(spdx ? "" : "/signature", "signature_evidence");
+  if (!object(doc.signature) || !Object.keys(doc.signature).length) return invalid("/signature");
+  return manual("/signature", "signature_unverified");
+}
+var dependencyTypes = /* @__PURE__ */ new Set([
+  "DEPENDS_ON",
+  "DEPENDENCY_OF",
+  "BUILD_DEPENDENCY_OF",
+  "DEV_DEPENDENCY_OF",
+  "OPTIONAL_DEPENDENCY_OF",
+  "PROVIDED_DEPENDENCY_OF",
+  "RUNTIME_DEPENDENCY_OF",
+  "TEST_DEPENDENCY_OF"
+]);
+function dependencyEvidence(doc, spdx, inventory2) {
+  if (!inventory2.components.length) return;
+  const ids = /* @__PURE__ */ new Set();
+  for (const entry of [...inventory2.products, ...inventory2.components]) {
+    const id = entry.data[spdx ? "SPDXID" : "bom-ref"];
+    if (typeof id === "string" && id.trim() && !inventory2.duplicateIds.has(id)) ids.add(id);
+  }
+  const edge = (a, b) => a !== b && ids.has(a) && ids.has(b);
+  if (spdx) {
+    for (const r of doc.relationships ?? []) {
+      if (dependencyTypes.has(r.relationshipType) && edge(r.spdxElementId, r.relatedSpdxElement)) return;
+    }
+  } else {
+    for (const r of doc.dependencies ?? []) {
+      if (r.dependsOn?.some((id) => edge(r.ref, id))) return;
+    }
+  }
+  return manual(spdx ? "/relationships" : "/dependencies", "dependency_evidence");
+}
+
 // packages/core/src/evaluate.ts
 function level(profile, id, state) {
   if (state === "unknown" || state === "manual") return "warn";
@@ -1486,10 +1736,14 @@ function level(profile, id, state) {
   if (profile === "skai-2026" && ["CMP-03", "CMP-04"].includes(id)) return "block";
   return "warn";
 }
-function evaluate(doc, format, profile) {
+function inventoryFor(doc, format) {
+  return format === "SPDX-2.3" ? spdxInventory(doc) : cdxInventory(doc);
+}
+function evaluate(doc, format, profile, inventory2 = inventoryFor(doc, format)) {
   const spdx = format === "SPDX-2.3";
-  const { products, components, relations, excludedLockfileCount } = spdx ? spdxInventory(doc) : cdxInventory(doc);
-  const flags = relations;
+  const cisa = profile === "cisa-2026";
+  const { products, components, relations, excludedLockfileCount } = inventory2;
+  const flags = relations.slice();
   function emit(id, owner, issue) {
     if (!issue) return;
     flags.push({ id, owner, ...issue, level: level(profile, id, issue.state) });
@@ -1498,14 +1752,27 @@ function evaluate(doc, format, profile) {
   emit("DOC-01", "release", product);
   emit("DOC-02", "build", provenance(doc, spdx));
   emit("EVD-01", "release", { state: "manual", reason: "release_evidence", location: "" });
-  for (const component of components) {
-    emit("CMP-01", "build", identity(component, format));
-    const purl = identifier(component, spdx);
-    if (profile === "skt-example" && purl?.state === "missing") {
-      emit("CMP-02", "supplier", { state: "manual", reason: "purl_exception", location: purl.location });
-    } else emit("CMP-02", "build", purl);
+  if (cisa) {
+    emit("DOC-03", "release", author(doc, spdx));
+    emit("DOC-04", "build", context(doc, spdx));
+    emit("DOC-05", "release", revision(doc, spdx));
+    emit("DOC-06", "security", signature(doc, spdx));
+    emit("REL-02", "build", dependencyEvidence(doc, spdx, inventory2));
+  }
+  const target = cisa && products.length === 1 ? products[0] : void 0;
+  for (const component of target ? [target, ...components] : components) {
+    if (component !== target) emit("CMP-01", "build", identity(component, format));
+    if (cisa) {
+      emit("CMP-06", "supplier", producer(component, spdx));
+      emit("CMP-07", "build", identification(component, spdx));
+    } else {
+      const purl = identifier(component, spdx);
+      if (profile === "skt-example" && purl?.state === "missing") {
+        emit("CMP-02", "supplier", { state: "manual", reason: "purl_exception", location: purl.location });
+      } else emit("CMP-02", "build", purl);
+      emit("CMP-04", "supplier", supplier(component, spdx));
+    }
     emit("CMP-03", "legal", license(component, spdx));
-    emit("CMP-04", "supplier", supplier(component, spdx));
     emit("CMP-05", "build", checksum(component, spdx));
     if (profile === "skai-2026") {
       emit("EVD-02", "supplier", { state: "manual", reason: "eol_evidence", location: component.path });
@@ -1713,11 +1980,12 @@ var PUBLIC_KEYS = /* @__PURE__ */ new Set([
   "services",
   "copyrightText"
 ]);
+var POLICY_KEYS = /* @__PURE__ */ new Set(["originator", "manufacturer", "cpe", "signature", "lifecycles", "swid"]);
 function safeLocation(path) {
   if (!path.startsWith("/")) return "";
   const safe = [];
   for (const part of path.slice(1).split("/")) {
-    if (!PUBLIC_KEYS.has(part) && !/^(?:0|[1-9][0-9]{0,5})$/.test(part)) break;
+    if (!PUBLIC_KEYS.has(part) && !POLICY_KEYS.has(part) && !/^(?:0|[1-9][0-9]{0,5})$/.test(part)) break;
     safe.push(part);
   }
   return safe.length ? "/" + safe.join("/") : "";
@@ -1808,8 +2076,8 @@ function inspectPrivacy(doc) {
 }
 
 // packages/core/src/index.ts
-var VERSION = "0.2.0";
-var POLICY_VERSION = "0.2.0";
+var VERSION = "0.3.0";
+var POLICY_VERSION = "0.3.0";
 var errors = {
   SIZE: "파일 크기가 10 MiB를 초과했습니다.",
   UTF8: "UTF-8 인코딩으로 다시 저장하세요.",
@@ -1828,7 +2096,7 @@ var errors = {
   IO: "입력 파일 또는 읽기 권한을 확인하세요.",
   OUT: "출력할 새 폴더 경로와 쓰기 권한을 확인하세요. 기존 폴더에는 쓰지 않습니다.",
   USAGE: "사용법은 --help로 확인하세요.",
-  PROFILE: "base, skt-example, skai-2026 중 하나를 지정하세요.",
+  PROFILE: PROFILES.join(", ") + " 중 하나를 지정하세요.",
   INTERNAL: "검사를 완료하지 못했습니다. 파일 형식이나 실행 환경을 확인하세요."
 };
 function errorMessage(e) {
@@ -1849,31 +2117,49 @@ function group(flags) {
     return { ...finding, locations: [...paths].sort().slice(0, 10) };
   });
 }
+function prepare(input) {
+  const { doc, format } = parseInput(input);
+  const inventory2 = inventoryFor(doc, format);
+  const privacy = group(inspectPrivacy(doc));
+  const { excludedLockfileCount } = inventory2;
+  const versions = { schemaVersion: "1", engineVersion: VERSION, policyVersion: POLICY_VERSION };
+  const counts = {
+    format,
+    componentCount: inventory2.components.length,
+    productCount: inventory2.products.length,
+    ...excludedLockfileCount ? { excludedLockfileCount } : {}
+  };
+  const header = { ...versions, ...counts };
+  function report(profile) {
+    const { flags } = evaluate(doc, format, profile, inventory2);
+    const findings = group(flags).concat(privacy.map((f) => ({ ...f, locations: [...f.locations] })));
+    return {
+      ...versions,
+      profile,
+      ...counts,
+      applied: appliedRules(profile),
+      findings,
+      exitCode: findings.some((f) => f.level === "block") ? 1 : 0
+    };
+  }
+  return { header, report };
+}
 function check(input, profile = "base") {
   if (!PROFILES.includes(profile)) throw new InputError("PROFILE");
-  const { doc, format } = parseInput(input);
-  const { productCount, componentCount, excludedLockfileCount, flags } = evaluate(doc, format, profile);
-  const findings = group(flags.concat(inspectPrivacy(doc)));
-  return {
-    schemaVersion: "1",
-    engineVersion: VERSION,
-    policyVersion: POLICY_VERSION,
-    profile,
-    format,
-    componentCount,
-    productCount,
-    ...excludedLockfileCount ? { excludedLockfileCount } : {},
-    applied: RULES.filter((id) => id !== "EVD-02" || profile === "skai-2026"),
-    findings,
-    exitCode: findings.some((f) => f.level === "block") ? 1 : 0
-  };
+  return prepare(input).report(profile);
+}
+function compare(input) {
+  const { header, report } = prepare(input);
+  const reports = PROFILES.map(report);
+  return { ...header, reports, exitCode: reports.some((r) => r.exitCode === 1) ? 1 : 0 };
 }
 
 // packages/reports/src/index.ts
 var profileNames = {
   base: "기본 점검",
   "skt-example": "SKT 공급사 예시",
-  "skai-2026": "의료기기 입찰 예시"
+  "skai-2026": "의료기기 입찰 예시",
+  "cisa-2026": "CISA 2026"
 };
 var owners = {
   supplier: "공급사",
@@ -1888,11 +2174,18 @@ var titles = {
   "CMP-03": "라이선스 정보",
   "CMP-04": "부품별 공급자",
   "CMP-05": "부품 해시",
+  "CMP-06": "부품 생산자",
+  "CMP-07": "부품 식별자",
   "DOC-01": "제품 이름·버전",
   "DOC-02": "생성 일시·도구",
+  "DOC-03": "SBOM 작성자",
+  "DOC-04": "생성 단계",
+  "DOC-05": "SBOM 개정 번호",
+  "DOC-06": "작성자 서명",
   "EVD-01": "배포본 대조",
   "EVD-02": "지원 종료 근거",
   "REL-01": "내부 참조 관계",
+  "REL-02": "의존 관계 기재",
   "SHR-01": "인증정보 포함 URL 후보",
   "SHR-02": "내부 주소·개인 경로 후보",
   "SHR-03": "이메일 후보"
@@ -1903,16 +2196,31 @@ var actions = {
   "CMP-03": "배포한 버전의 라이선스 원문과 식별자를 대조해 정보를 보완해 주세요.",
   "CMP-04": "개별 부품의 공급자를 확인해 주세요. 제품 공급자를 일괄 복사하지 마세요.",
   "CMP-05": "배포한 부품의 SHA-256·384·512 중 하나를 확보해 표기를 확인해 주세요.",
+  "CMP-06": "제품이나 부품을 만든 조직 또는 개발자를 확인해 주세요. 유통사가 생산자와 같은지도 확인하세요.",
+  "CMP-07": "제품이나 부품을 식별할 수 있는 PURL 또는 CPE를 확인하고, 다른 식별자가 있다면 함께 기재해 주세요.",
   "DOC-01": "제출 대상 제품의 명칭과 실제 출시 버전을 확인해 주세요.",
   "DOC-02": "생성 기록에서 생성 일시, 도구명과 도구 버전을 확인해 주세요.",
+  "DOC-03": "SBOM을 작성한 사람이나 조직의 이름을 확인해 주세요.",
+  "DOC-04": "빌드 전·중·후 중 어느 단계에서 수집했는지 생성 기록과 대조해 주세요.",
+  "DOC-05": "SBOM 자체의 개정 번호와 변경 이력을 확인해 주세요. 제품 버전과 구분하세요.",
+  "DOC-06": "SBOM 작성자의 서명과 별도 서명 파일의 제공 여부를 확인해 주세요.",
   "EVD-01": "실제 납품 빌드의 직접·전이 의존성과 목록을 대조하고 빌드 ID와 검증 결과를 준비해 주세요.",
   "EVD-02": "각 부품 버전의 지원 종료 여부와 근거가 되는 공급사 자료를 준비해 주세요.",
   "REL-01": "문서 안의 고유 ID와 의존 관계 양쪽의 참조를 대조해 주세요.",
+  "REL-02": "직접·전이 의존 관계를 빌드 기록과 대조하고, 관계가 없다면 그 근거를 남겨 주세요.",
   "SHR-01": "외부 공유를 멈추고 URL의 사용자 정보가 필요한지 확인하세요. 실제 비밀이라면 사내 대응 절차를 따르세요.",
   "SHR-02": "내부 정보가 외부에 필요한지 확인하고 불필요한 경우 생성 단계에서 제외해 주세요.",
   "SHR-03": "연락처 공개 범위와 저작권 고지 의무를 함께 확인하세요. 저작권 문구는 일괄 삭제하지 마세요."
 };
 var reasons = {
+  producer_unconfirmed: "생산자 확인 필요",
+  identifier_review: "다른 식별자 확인",
+  author_review: "작성자 확인 필요",
+  context_evidence: "생성 단계 근거 필요",
+  revision_evidence: "개정 이력 필요",
+  signature_evidence: "서명 근거 필요",
+  signature_unverified: "서명 미검증",
+  dependency_evidence: "의존 관계 확인 필요",
   external_version_range: "외부 부품의 버전 범위",
   not_provided: "미기재",
   no_assertion: "판단 유보",
@@ -1937,7 +2245,13 @@ function category(f) {
   if (f.state === "manual") return "manual";
   return "quality";
 }
-function action(f) {
+function action(f, profile) {
+  if (f.reason === "producer_unconfirmed") return "기재된 공급자가 실제 생산자인지 확인하고, 개발 주체가 다르면 그 이름을 별도로 기록해 주세요.";
+  if (f.reason === "identifier_review") return "기재된 식별자로 해당 제품이나 부품을 구별할 수 있는지 확인해 주세요.";
+  if (f.reason === "author_review") return "생성 도구의 이름이 작성자로 기록됐는지 확인하고 실제 작성자나 조직을 기재해 주세요.";
+  if (f.reason === "signature_unverified") return "서명 항목을 발견했습니다. 별도 검증 도구로 서명의 유효성과 작성자 신원을 확인해 주세요.";
+  if (profile === "cisa-2026" && f.id === "CMP-03") return "제품과 부품의 라이선스 식별자 또는 조건을 원문과 대조해 주세요.";
+  if (profile === "cisa-2026" && f.id === "CMP-05") return "실행 가능한 제품·부품의 해시 값과 알고리즘을 확인하세요. 산출물에 접근할 수 없다면 미확인 사유를 적어 주세요.";
   if (f.reason === "external_version_range") return "실행 환경에서 제공하는 부품의 실제 버전이 지정된 범위에 드는지 확인해 주세요.";
   if (f.reason === "purl_exception") return "자체 개발 부품 등 PURL 예외인지 확인하고 해당 근거를 남겨 주세요.";
   if (f.reason === "branch_ref") return "브랜치명이 기록되어 있습니다. 납품한 릴리스 태그 또는 빌드 번호를 확인해 주세요.";
@@ -1946,6 +2260,7 @@ function action(f) {
 function basis(f, p) {
   if (f.id.startsWith("SHR")) return "sbom-kr 공개 전 점검 정책 · 실제 공개 필요성은 별도 검토";
   if (f.id === "REL-01") return "sbom-kr 문서 내부 참조 일관성 점검";
+  if (p === "cisa-2026") return "CISA 2026 SBOM 최소 요소 v2.1(2026-07-29) 8~13·19쪽 참고 · 비공식 점검";
   if (p === "skai-2026" && ["CMP-01", "CMP-03", "CMP-04", "EVD-01", "EVD-02"].includes(f.id)) return "스카이엑스 제안요청서(2026.10.30) 13~14쪽 참고";
   if (p === "skt-example") return "SK텔레콤 공급사 제출 가이드 1~5절 및 BomLens 공개 기준 참고";
   return "sbom-kr 기본 권고 · 제출처의 요구사항을 별도로 확인하세요.";
@@ -1954,6 +2269,7 @@ function positions(f) {
   return f.locations.map((s) => s || "문서 전체").join(", ") + (f.locations.length < f.count ? " (대표 위치)" : "");
 }
 var disclaimer = "비공식 참고용 · 선택 항목만 검사하며 납품 승인, 취약점 유무, 배포본 일치를 보증하지 않습니다.";
+var cisaScope = "CISA 2026은 제품 후보가 하나일 때 라이선스·해시·생산자·식별자 검사에 제품도 포함합니다.";
 function lockfileNote(count) {
   return "잠금 파일 " + count + "개를 부품 집계에서 제외했습니다. 참조 관계와 공개 전 검토에는 포함했습니다.";
 }
@@ -1964,12 +2280,13 @@ function summary(r) {
     r.exitCode ? "보완 필요 (종료 1)" : "차단 항목 없음 (종료 0)"
   ];
   if (r.excludedLockfileCount) rows.push(lockfileNote(r.excludedLockfileCount));
+  if (r.profile === "cisa-2026") rows.push(cisaScope);
   for (const f of r.findings) {
     rows.push(
       "",
       "[" + categoryNames[category(f)] + "] " + f.id + " " + titles[f.id] + " · " + reasons[f.reason] + " " + f.count + "건",
       "  " + positions(f),
-      "  " + owners[f.owner] + " — " + action(f)
+      "  " + owners[f.owner] + " — " + action(f, r.profile)
     );
   }
   if (!r.componentCount) rows.push("부품이 없습니다. 수집 범위와 내보내기 설정을 확인하세요.");
@@ -1978,6 +2295,7 @@ function summary(r) {
 function requestMarkdown(r, only) {
   const lines = ["# SBOM 보완 요청 초안", "", profileNames[r.profile] + " · " + r.format + " · 기준 버전 " + r.policyVersion, "", disclaimer, ""];
   if (r.excludedLockfileCount) lines.push(lockfileNote(r.excludedLockfileCount), "");
+  if (r.profile === "cisa-2026") lines.push(cisaScope, "");
   if (!r.componentCount) lines.push("부품이 집계되지 않았습니다. 수집 범위를 확인해 주세요.", "");
   for (const who of Object.keys(owners)) {
     if (only && who !== only) continue;
@@ -1986,7 +2304,7 @@ function requestMarkdown(r, only) {
     lines.push("## " + owners[who] + " 확인 사항", "");
     for (const f of items) lines.push(
       "- **" + f.id + " " + titles[f.id] + "** · " + categoryNames[category(f)] + " · " + reasons[f.reason] + " " + f.count + "건",
-      "  - " + action(f),
+      "  - " + action(f, r.profile),
       "  - 위치 · " + positions(f),
       "  - 근거 · " + basis(f, r.profile)
     );
@@ -1994,6 +2312,89 @@ function requestMarkdown(r, only) {
   }
   lines.push("수신자에게 필요한 문단만 검토 후 전달하세요. 원본 파일은 포함하지 않았습니다.", "");
   return lines.join("\n");
+}
+function comparisonRows(c) {
+  const ids = [...new Set(c.reports.flatMap((r) => r.applied))].sort();
+  return ids.map((id) => ({
+    id,
+    cells: c.reports.map((r) => {
+      if (!r.applied.includes(id)) return { status: "na", count: 0 };
+      const findings = r.findings.filter((f) => f.id === id);
+      if (!findings.length) return { status: "clear", count: 0 };
+      const count = findings.reduce((total, f) => total + f.count, 0);
+      const blocks = findings.reduce((total, f) => total + (f.level === "block" ? f.count : 0), 0);
+      return blocks ? { status: "block", count, blocks } : { status: "warn", count };
+    })
+  }));
+}
+var statusNames = { na: "미적용", clear: "지적 없음", warn: "검토", block: "차단" };
+function cellText(cell, blockLabel = "차단") {
+  if (cell.status === "block") {
+    const warnings = cell.count - cell.blocks;
+    return blockLabel + " " + cell.blocks + "건" + (warnings ? " / 검토 " + warnings + "건" : "");
+  }
+  return statusNames[cell.status] + (cell.count ? " " + cell.count + "건" : "");
+}
+function comparisonTable(c) {
+  const rows = comparisonRows(c);
+  return [
+    ["검사 기준", ...c.reports.map((r) => profileNames[r.profile])],
+    ["종료 코드", ...c.reports.map((r) => String(r.exitCode))],
+    ["차단 규칙 수", ...c.reports.map((_, i) => rows.filter((row) => row.cells[i].status === "block").length + "개")],
+    ...rows.map((row) => [row.id + " " + titles[row.id], ...row.cells.map((cell) => cellText(cell))])
+  ];
+}
+function comparisonIntro(c) {
+  const lines = [
+    "sbom-kr " + c.engineVersion + " · 기준 버전 " + c.policyVersion + " · " + c.format,
+    "제품 후보 " + c.productCount + "개 · 부품 " + c.componentCount + "개 · " + c.reports.length + "개 기준 비교",
+    c.exitCode ? "한 기준 이상에서 차단 항목 발견 (종료 1)" : "모든 기준에서 차단 항목 없음 (종료 0)"
+  ];
+  if (c.excludedLockfileCount) lines.push(lockfileNote(c.excludedLockfileCount));
+  if (!c.componentCount) lines.push("부품이 없습니다. 수집 범위와 내보내기 설정을 확인하세요.");
+  return lines;
+}
+var legend = [
+  "각 칸은 규칙별 차단과 검토 건수를 나누어 표시합니다. 검토에는 수동 확인이 포함됩니다.",
+  "미적용은 해당 기준에서 검사하지 않은 규칙입니다. 지적 없음은 적용했으나 지적이 없었다는 뜻입니다.",
+  cisaScope
+];
+function comparisonMarkdown(c) {
+  const [header, ...body] = comparisonTable(c);
+  const row = (cells) => "| " + cells.join(" | ") + " |";
+  return [
+    "# SBOM 기준별 비교",
+    "",
+    ...comparisonIntro(c).map((line) => "- " + line),
+    "",
+    row(header),
+    row(header.map(() => "---")),
+    ...body.map(row),
+    "",
+    ...legend,
+    "",
+    disclaimer,
+    ""
+  ].join("\n");
+}
+function comparisonSummary(c) {
+  const table = comparisonTable(c);
+  const width = (s) => s.replace(/[가-힣]/g, "  ").length;
+  const widths = table[0].map((_, i) => Math.max(...table.map((row) => width(row[i]))));
+  const format = (row) => row.map((s, i) => s + " ".repeat(widths[i] - width(s))).join("  ").trimEnd();
+  return [
+    "SBOM 기준별 비교",
+    ...comparisonIntro(c),
+    "",
+    format(table[0]),
+    widths.map((n) => "-".repeat(n)).join("  "),
+    ...table.slice(1).map(format),
+    "",
+    ...legend,
+    "",
+    disclaimer,
+    ""
+  ].join("\n");
 }
 
 // contracts/inputs/supplier.cdx.json
@@ -2100,15 +2501,19 @@ var help = [
   "",
   "  sbom-kr demo [옵션]",
   "  sbom-kr check <로컬 JSON 파일> [옵션]",
+  "  sbom-kr compare <로컬 JSON 파일> [--json] [--out <새 폴더>]",
   "",
   "  --profile <기준>   " + PROFILES.join(" | ") + " (기본 base)",
-  "  --out <새 폴더>    report.json 및 request.md 저장. 기존 폴더는 사용할 수 없습니다.",
+  "  --compare          demo 또는 check에서 모든 기준 비교. --profile과 함께 쓸 수 없습니다.",
+  "  --out <새 폴더>    단일 검사 시 report.json 및 request.md 저장",
+  "                     비교 시 comparison.json 및 comparison.md 저장",
   "  --json             표준 출력에 검사 결과 JSON만 표시",
   "  -h, --help         도움말",
   "  --version          버전",
   "",
   "지원 형식  SPDX 2.3 JSON, CycloneDX 1.6·1.7 JSON (최대 10 MiB)",
   "종료 코드  0 차단 없음 · 1 차단 항목 있음 · 2 입력 또는 실행 오류",
+  "비교 시 한 기준에서라도 차단 항목이 있으면 1을 반환합니다.",
   "미확인 항목은 담당자가 검토해 주세요. 이 도구는 공식 인증을 제공하지 않습니다."
 ].join("\n");
 function options(args) {
@@ -2117,7 +2522,12 @@ function options(args) {
       args,
       tokens: true,
       allowPositionals: true,
-      options: { profile: { type: "string" }, out: { type: "string" }, json: { type: "boolean" } }
+      options: {
+        profile: { type: "string" },
+        out: { type: "string" },
+        json: { type: "boolean" },
+        compare: { type: "boolean" }
+      }
     });
     const names = parsed.tokens.flatMap((token) => token.kind === "option" ? [token.name] : []);
     if (new Set(names).size !== names.length || parsed.values.out === "") throw new InputError("USAGE");
@@ -2153,13 +2563,13 @@ function readLocal(path) {
     throw error instanceof InputError ? error : new InputError("IO");
   }
 }
-function save(dir, json, markdown) {
+function save(dir, names, json, markdown) {
   if (!local(dir)) throw new InputError("OUT");
   try {
     mkdirSync(dir, { mode: 448 });
     const exclusive = { flag: "wx", mode: 384 };
-    writeFileSync(join(dir, "report.json"), json, exclusive);
-    writeFileSync(join(dir, "request.md"), markdown, exclusive);
+    writeFileSync(join(dir, names[0]), json, exclusive);
+    writeFileSync(join(dir, names[1]), markdown, exclusive);
   } catch {
     throw new InputError("OUT");
   }
@@ -2171,16 +2581,25 @@ function main(args) {
   }
   const { positionals, values } = options(args);
   const [command, file] = positionals;
-  if (!(command === "demo" && positionals.length === 1) && !(command === "check" && positionals.length === 2 && file)) throw new InputError("USAGE");
+  if (!(command === "demo" && positionals.length === 1) && !((command === "check" || command === "compare") && positionals.length === 2 && file)) {
+    throw new InputError("USAGE");
+  }
+  const comparing = command === "compare" || values.compare;
+  if (command === "compare" && values.compare || comparing && values.profile !== void 0) {
+    throw new InputError("USAGE");
+  }
   const profile = values.profile ?? "base";
   if (!PROFILES.includes(profile)) throw new InputError("PROFILE");
-  const report = check(command === "demo" ? JSON.stringify(supplier_cdx_default) : readLocal(file), profile);
-  const json = JSON.stringify(report, null, 2) + "\n";
-  if (values.out) save(values.out, json, requestMarkdown(report));
+  const input = command === "demo" ? JSON.stringify(supplier_cdx_default) : readLocal(file);
+  const report = comparing ? compare(input) : check(input, profile);
+  const multi = "reports" in report;
+  const names = multi ? ["comparison.json", "comparison.md"] : ["report.json", "request.md"];
+  const json = values.json || values.out ? JSON.stringify(report, null, 2) + "\n" : "";
+  if (values.out) save(values.out, names, json, multi ? comparisonMarkdown(report) : requestMarkdown(report));
   if (values.json) process.stdout.write(json);
   else {
-    console.log(summary(report));
-    if (values.out) console.log("보고서를 저장했습니다. report.json · request.md");
+    console.log(multi ? comparisonSummary(report) : summary(report));
+    if (values.out) console.log("보고서를 저장했습니다. " + names.join(" · "));
   }
   return report.exitCode;
 }

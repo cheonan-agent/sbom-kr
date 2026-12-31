@@ -2,7 +2,9 @@
 
 SBOM을 고객사에 보내기 전에 빠진 정보와 외부에 노출될 수 있는 값을 찾고, 담당자별 **한국어 보완 요청서**를 만듭니다. 파일은 내 기기에서만 검사합니다.
 
-[**설치 없이 예제 열기**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 릴리스**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [English](README.en.md)
+[**웹에서 바로 검사 · v0.2.0**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 릴리스**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [English](README.en.md)
+
+[v0.3.0 개발판에서 CISA 2026과 기준별 비교 사용하기](#개발판-미리-보기)
 
 ## 30초 만에 써 보기
 
@@ -52,13 +54,13 @@ Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [재현
 
 **v0.2.0**은 Trivy의 CycloneDX 1.7을 읽고 Syft와 Trivy의 `package-lock.json`을 [조건에 따라 부품 집계에서 제외](docs/rules.md#잠금-파일은-언제-제외하나요)합니다. [원본 10개](experiments/generators/npm-inventories.zip) 중 기본 점검에서 차단 없이 검사를 마친 파일이 0.1.1의 4개에서 10개로 늘었습니다.
 
-[공급자 칸은 어떻게 채울까?](docs/component-supplier.md) · [13개 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md)
+[공급자 칸은 어떻게 채울까?](docs/component-supplier.md) · [검사 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md) · [CISA 17개 필드 대응표](docs/cisa-2026.md)
 
 ## CLI로 검사하기
 
 지원하는 Node.js 버전은 22.x 중 22.22.2 이상, 24.x 중 24.14.1 이상, 또는 25.8.2 이상입니다. 경로에 공백이 있으면 따옴표로 감싸세요.
 
-설치한 CLI에서 웹과 같은 기준으로 비교하려면 다음 명령을 실행하세요.
+설치한 v0.2.0 CLI에서 같은 예제를 두 기준으로 각각 검사하려면 다음 명령을 실행하세요.
 
 ```sh
 sbom-kr demo --profile skt-example
@@ -81,6 +83,30 @@ sbom-kr demo --profile skai-2026 --json
 node dist/cli.mjs check fixtures/express.redacted.spdx.json
 ```
 
+## 개발판 미리 보기
+
+**v0.3.0 개발판**에서는 파일 하나를 네 가지 기준으로 한 번에 비교할 수 있습니다. GitHub Pages와 위 설치 명령은 안정판 v0.2.0입니다. 개발판 폴더에 포함된 CLI로 바로 실행하세요.
+
+```sh
+node dist/cli.mjs demo --compare
+```
+
+납품용 예제에서 `CMP-04`(공급자)는 기본 점검과 SKT 공급사 예시에서 **검토 1건**, 의료기기 입찰 예시에서 **차단 1건**입니다. CISA 2026에서는 이 규칙이 **미적용**입니다. 대신 `CMP-06`(생산자)에서 제품 1개와 부품 2개를 확인하라고 안내합니다.
+
+- **웹**에서 보려면 동봉된 `dist/sbom-kr.html`을 열고 **기준별 비교 → 차이만 보기**를 선택하세요. 지적 건수를 누르면 해당 기준의 상세 결과가 열립니다. [비교 화면 미리 보기](verification/comparison.png)
+- **CLI 종료 코드**는 네 기준 모두 차단이 없으면 `0`, 하나라도 차단하면 `1`, 입력·실행·저장 오류는 `2`입니다. 위 예제는 의료기기 입찰 예시 때문에 `1`로 끝납니다.
+
+다음 두 명령은 Express 표본을 CISA 기준으로만 검사한 뒤, 네 기준의 비교 결과를 새 폴더에 저장합니다.
+
+```sh
+node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile cisa-2026
+node dist/cli.mjs compare fixtures/express.redacted.spdx.json --out review-express
+```
+
+`compare`와 `check <파일> --compare`는 같습니다. `--out`은 `comparison.json`과 `comparison.md`를 저장합니다. 표준 출력에 JSON만 받으려면 `--json`을 붙이세요. 비교할 때는 `--profile`을 함께 쓸 수 없습니다.
+
+**검사 범위**는 [CISA 2026 v2.1의 17개 데이터 필드 대응표](docs/cisa-2026.md)를 참고하세요. 생산자, PURL·CPE, 작성자, 생성 단계, 개정 번호, 의존 관계 등의 기재 상태를 점검합니다. 서명은 별도 확인 대상으로 안내하며 서명의 유효성이나 전체 기준 충족 여부는 판정하지 않습니다.
+
 ## 무엇을 확인하나요?
 
 - 최상위 제품과 부품을 구분하고 버전, PURL, 공급자, 라이선스, 해시와 참조를 점검합니다.
@@ -101,7 +127,7 @@ npm run test:web
 npm run bench
 ```
 
-- `npm test`는 타입 검사와 빌드 후 Node 내장 테스트를 실행합니다. `npm test`와 `npm run test:web`은 생성기 원본 10개를 세 기준으로 검사합니다. ZIP을 읽으려면 Windows에서는 `tar.exe`, 그 외 환경에서는 `unzip`이 필요합니다. `npm run build`로 배포 파일만 만들 수도 있습니다.
+- `npm test`는 타입 검사와 빌드 후 Node 내장 테스트를 실행합니다. v0.3.0 개발판에서는 `npm test`와 `npm run test:web` 모두 Syft·Trivy·cdxgen·BomLens의 원본 10개를 네 기준으로 검사합니다. [회귀 검사 결과 CSV](experiments/generators/results/checks-0.3.0.csv)를 참고하세요. ZIP을 읽으려면 Windows에서는 `tar.exe`, 그 외 환경에서는 `unzip`이 필요합니다.
 - [GitHub Actions](https://github.com/cheonan-agent/sbom-kr/actions/workflows/test.yml)는 Windows와 Linux에서 검사를 실행하고, 커밋된 `dist`가 소스의 빌드 결과와 같은지 비교합니다. `main`에서 두 환경의 검사가 모두 성공하면 빌드한 HTML 한 파일을 GitHub Pages에 배포합니다.
 - `npm run test:web`은 설치된 Chrome·Edge·Chromium으로 오프라인 브라우저 검증을 합니다. 기본 경로가 다르면 `CHROME_PATH`에 브라우저 실행 파일의 절대 경로를 지정하세요.
 - `apps/cli`와 `apps/web`이 동일한 `packages/core` 엔진과 `packages/reports` 출력기를 씁니다. 브라우저판은 내장 워커에서 파일을 읽습니다. [보고서 계약](contracts/README.md)과 [실행 결과](verification/README.md)를 확인하세요.

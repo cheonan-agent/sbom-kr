@@ -1,5 +1,6 @@
-import {action,basis,category,categoryNames,owners,positions,reasons,requestMarkdown,titles,type Category} from '../../../packages/reports/src/index.ts'
-import type {Report,Profile,Owner} from '../../../packages/core/src/types.ts'
+import {action,basis,category,categoryNames,cisaScope,owners,positions,profileNames,reasons,requestMarkdown,titles,type Category} from '../../../packages/reports/src/index.ts'
+import type {Comparison,Report,Profile,Owner,RuleId} from '../../../packages/core/src/types.ts'
+import {comparisonPanel} from './comparison.ts'
 import cdx from '../../../contracts/inputs/supplier.cdx.json' with {type:'json'}
 import spdx from '../../../contracts/inputs/repo.spdx.json' with {type:'json'}
 import express from '../../../fixtures/express.redacted.spdx.json' with {type:'json'}
@@ -16,9 +17,12 @@ const status=el('status'),file=el<HTMLInputElement>('file'),drop=el('drop')
 const samples={cdx,spdx,express}
 let source:File|keyof typeof samples|undefined='cdx'
 let active:Worker|undefined, result:Report|undefined, filter:Category|undefined
+let comparison:Comparison|undefined, comparing=false
+const panel=comparisonPanel(selectProfile)
+el('cisa-scope').textContent=cisaScope
 const preview=el<HTMLTextAreaElement>('preview'), owner=el<HTMLSelectElement>('owner')
 const categories=Object.keys(categoryNames) as Category[]
-const json=(r:Report)=>JSON.stringify(r,null,2)+'\n'
+const json=(r:Report|Comparison)=>JSON.stringify(r,null,2)+'\n'
 function displayItems() {
   const r=result!
   const items=el('items')
@@ -31,23 +35,37 @@ function displayItems() {
   if(!rows.length)items.append(tag('p','placeholder','이 유형에 해당하는 항목이 없습니다.'))
   for(const [i,f] of rows.entries()){
     const details=tag('details',category(f))
+    details.dataset.rule=f.id
     details.open=i===0
     const summary=tag('summary','')
     summary.append(tag('span','code',f.id),tag('strong','',titles[f.id]),tag('span','desc',reasons[f.reason]),tag('span','num',f.count+'건'))
     const inner=tag('div','detail')
-    inner.append(tag('p','who',owners[f.owner]+' · '+action(f)),tag('p','',categoryNames[category(f)]+'  /  '+basis(f,r.profile)),tag('code','',positions(f)))
+    inner.append(tag('p','who',owners[f.owner]+' · '+action(f,r.profile)),tag('p','',categoryNames[category(f)]+'  /  '+basis(f,r.profile)),tag('code','',positions(f)))
     details.append(summary,inner)
     items.append(details)
   }
 }
-function display(r:Report){
+function display(){
+  if(!comparison)return
+  const r=comparison.reports.find(item=>item.profile===profile())!
   status.hidden=true
   el('report').hidden=false
   result=r
+  filter=undefined
+  el('single').hidden=comparing
+  el('comparison').hidden=!comparing
+  el('compare').setAttribute('aria-expanded',String(comparing))
+  el('compare').querySelector('span')!.textContent=comparing?'개별 결과':'기준별 비교'
+  el('result-title').textContent=comparing?'기준별 비교':'검사 결과'
+  el('request').hidden=el('save-json').hidden=comparing
+  el('save-comparison').hidden=!comparing
   el('origin').textContent=source instanceof File?'내 파일':source==='express'?'Express · 연락처 대체':'예제 파일'
-  el('meta').textContent=r.format+'  ·  제품 후보 '+r.productCount+'개  ·  부품 '+r.componentCount+'개  ·  규칙 '+r.applied.length+'개'
+  el('meta').textContent=(comparing?'전체 '+comparison.reports.length+'개 기준':profileNames[r.profile])+
+    '  ·  '+r.format+'  ·  제품 후보 '+r.productCount+'개  ·  부품 '+r.componentCount+'개'+(comparing?'':'  ·  규칙 '+r.applied.length+'개')
   if(r.excludedLockfileCount) el('meta').textContent+='  ·  잠금 파일 '+r.excludedLockfileCount+'개 제외'
+  el('cisa-scope').hidden=!comparing&&r.profile!=='cisa-2026'
   el('empty').hidden=r.componentCount!==0
+  if(comparing)return panel.show(comparison)
   const stats=el('stats')
   stats.replaceChildren()
   for(const c of categories) {
@@ -61,11 +79,28 @@ function display(r:Report){
   }
   displayItems()
 }
+function selectProfile(selected:Profile,rule?:RuleId){
+  el<HTMLInputElement>('profile-'+selected).checked=true
+  comparing=false
+  display()
+  const rows=el('items').querySelectorAll<HTMLDetailsElement>('details')
+  let target=el('result-title')
+  if(rule)for(const row of rows){
+    row.open=row.dataset.rule===rule
+    if(row.open&&target.id==='result-title')target=row.querySelector('summary')!
+  }
+  target.focus()
+  target.scrollIntoView({block:'nearest'})
+}
 function reset(){
   active?.terminate()
   active=undefined
   result=undefined
+  comparison=undefined
+  if(!source)comparing=false
+  panel.clear()
   filter=undefined
+  el<HTMLDialogElement>('letter').close()
   preview.value=''
   owner.replaceChildren()
   file.value=''
@@ -97,11 +132,14 @@ function run(){
       w.terminate()
       active=undefined
       if(data.error)fail(data.error)
-      else display(data.report)
+      else {
+        comparison=data.comparison
+        display()
+      }
     }
     w.onerror=e=>{e.preventDefault();if(active===w)fail('검사기를 시작할 수 없습니다. 오프라인 CLI를 이용하세요.')}
     const input=source instanceof File?source:JSON.stringify(samples[source])
-    w.postMessage({input,profile:profile()})
+    w.postMessage({input})
   } catch {fail('브라우저에서 로컬 검사를 사용할 수 없습니다. CLI를 이용하세요.')}
   finally{URL.revokeObjectURL(url)}
 }
@@ -121,7 +159,14 @@ el('demo-cdx').onclick=()=>{source='cdx';run()}
 el('demo-spdx').onclick=()=>{source='spdx';run()}
 el('demo-express').onclick=()=>{source='express';run()}
 el('clear').onclick=()=>{source=undefined;reset()}
-for(const b of document.querySelectorAll<HTMLInputElement>('[name=profile]')) b.onchange=run
+for(const b of document.querySelectorAll<HTMLInputElement>('[name=profile]')){
+  b.id='profile-'+b.value
+  b.onclick=()=>{comparing=false;display()}
+}
+el('compare').onclick=()=>{
+  comparing=!comparing
+  display()
+}
 el('all').onclick=()=>{filter=undefined;displayItems()}
 el('about').onclick=()=>el<HTMLDialogElement>('manual').showModal()
 function download(name:string,content:string,mime:string){
@@ -131,14 +176,15 @@ function download(name:string,content:string,mime:string){
   document.body.append(link);link.click();link.remove()
   setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
-el('save-json').onclick=()=>{if(result)download('report.json',json(result),'application/json')}
+el('save-json').onclick=()=>{if(result&&!comparing)download('report.json',json(result),'application/json')}
+el('save-comparison').onclick=()=>{if(comparison&&comparing)download('comparison.json',json(comparison),'application/json')}
 function letter(){
   preview.value=requestMarkdown(result!,owner.value as Owner||undefined)
   el('copied').textContent='원문 값은 제외됩니다.'
 }
 owner.onchange=letter
 el('request').onclick=()=>{
-  if(!result)return
+  if(!result||comparing)return
   owner.replaceChildren(new Option('전체 담당자',''))
   for(const key of new Set(result.findings.map(f=>f.owner)))owner.add(new Option(owners[key],key))
   letter()

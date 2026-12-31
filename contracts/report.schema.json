@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "sbom-kr v0.2 · 공유용 결과 계약 초안",
+  "title": "sbom-kr v0.3 · 공유용 결과 계약 초안",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -27,7 +27,8 @@
       "enum": [
         "base",
         "skt-example",
-        "skai-2026"
+        "skai-2026",
+        "cisa-2026"
       ]
     },
     "policyVersion": {
@@ -57,7 +58,7 @@
         "$ref": "#/$defs/id"
       },
       "minItems": 1,
-      "maxItems": 13,
+      "maxItems": 17,
       "uniqueItems": true
     },
     "findings": {
@@ -86,11 +87,18 @@
         "CMP-03",
         "CMP-04",
         "CMP-05",
+        "CMP-06",
+        "CMP-07",
         "DOC-01",
         "DOC-02",
+        "DOC-03",
+        "DOC-04",
+        "DOC-05",
+        "DOC-06",
         "EVD-01",
         "EVD-02",
         "REL-01",
+        "REL-02",
         "SHR-01",
         "SHR-02",
         "SHR-03"
@@ -144,7 +152,15 @@
             "private_host",
             "home_path",
             "email",
-            "external_version_range"
+            "external_version_range",
+            "producer_unconfirmed",
+            "identifier_review",
+            "author_review",
+            "context_evidence",
+            "revision_evidence",
+            "signature_evidence",
+            "signature_unverified",
+            "dependency_evidence"
           ]
         },
         "owner": {
@@ -164,7 +180,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(?:/(?:[0-9]+|packages|components|component|metadata|properties|value|name|versionInfo|version|versionRange|isExternal|checksums|hashes|purl|supplier|licenses|licenseDeclared|licenseConcluded|externalRefs|relationships|dependencies|creationInfo|timestamp|created|tools|creators|documentDescribes|SPDXID|bom-ref|ref|dependsOn|externalReferences|url|email|authors|description|downloadLocation|referenceLocator|type|files|services|copyrightText))*$"
+            "pattern": "^(?:/(?:[0-9]+|packages|components|component|metadata|properties|value|name|versionInfo|version|versionRange|isExternal|checksums|hashes|purl|supplier|licenses|licenseDeclared|licenseConcluded|externalRefs|relationships|dependencies|creationInfo|timestamp|created|tools|creators|documentDescribes|SPDXID|bom-ref|ref|dependsOn|externalReferences|url|email|authors|description|downloadLocation|referenceLocator|type|files|services|copyrightText|originator|manufacturer|cpe|signature|lifecycles|swid))*$"
           },
           "minItems": 1,
           "maxItems": 10,

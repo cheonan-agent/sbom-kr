@@ -17,6 +17,8 @@ test-results/
 playwright-report/
 report.json
 request.md
+comparison.json
+comparison.md
 *.spdx.json
 *.cdx.json
 !contracts/inputs/*.json

@@ -1,5 +1,11 @@
 # 변경 이력
 
+## 0.3.0 · 개발 중
+
+- [CISA 2026](docs/cisa-2026.md) 참고 기준을 추가했습니다. 작성자, 생성 단계, 개정 번호, 서명, 생산자, 식별자, 의존 관계를 확인합니다. CISA 전용 규칙 7개는 검토 대상으로 표시합니다.
+- 웹의 **기준별 비교**와 CLI의 `compare`로 네 가지 기준의 결과를 한 번에 볼 수 있습니다. CLI에서는 [비교 JSON](contracts/comparison.schema.json)과 Markdown 표도 저장합니다.
+- 기존 세 기준은 [생성기 원본 10개](experiments/generators/README.md)에서 0.2.0과 버전 번호를 제외한 보고서가 일치했습니다. 새 기준을 쓰는 CI는 [스키마](contracts/README.md)도 갱신하세요.
+
 ## 0.2.0 · CycloneDX 1.7과 npm 잠금 파일 · 2026-12-31
 
 - CLI와 웹에서 CycloneDX 1.7 JSON을 직접 검사합니다. 외부 부품의 버전 범위는 실행 환경 대조를 요청합니다. 생성 도구로 기록한 서비스도 확인합니다.

@@ -5,6 +5,7 @@ export type Inventory = {
   products: Entry[]
   components: Entry[]
   relations: Flag[]
+  duplicateIds: ReadonlySet<string>
   excludedLockfileCount: number
 }
 
@@ -44,15 +45,17 @@ function npmLockfile(data: Doc, spdx: boolean): boolean {
 
 // Filter after reference validation and traversal. Retain original pointers,
 // children and all described packages when a document has several roots.
-function inventory(products: Entry[], candidates: Entry[], relations: Flag[], spdx: boolean): Inventory {
+function inventory(products: Entry[], candidates: Entry[], refs: References, spdx: boolean): Inventory {
   const roots = new Set(products)
   const components = candidates.filter(entry => roots.has(entry) || !npmLockfile(entry.data, spdx))
-  return { products, components, relations, excludedLockfileCount: candidates.length - components.length }
+  return { products, components, relations: refs.flags, duplicateIds: refs.duplicateIds,
+    excludedLockfileCount: candidates.length - components.length }
 }
 
 // Only structural paths leave the engine. IDs themselves can contain private URLs.
 class References {
   readonly ids = new Set<string>()
+  readonly duplicateIds = new Set<string>()
   readonly flags: Flag[] = []
 
   report(location: string, reason: Flag['reason']) {
@@ -66,7 +69,10 @@ class References {
   define(id: unknown, path: string, optional = false) {
     if (optional && id === undefined) return
     if (typeof id !== 'string' || !id.trim()) this.report(path, 'malformed')
-    else if (this.ids.has(id)) this.report(path, 'id_collision')
+    else if (this.ids.has(id)) {
+      this.duplicateIds.add(id)
+      this.report(path, 'id_collision')
+    }
     else this.ids.add(id)
   }
 
@@ -114,7 +120,7 @@ export function spdxInventory(doc: Doc): Inventory {
     typeof data.SPDXID === 'string' && data.SPDXID.trim() && described.has(data.SPDXID))
   // Multiple described packages do not identify a unique root.
   const components = products.length === 1 ? packages.filter(item => item !== products[0]) : packages
-  return inventory(products, components, refs.flags, true)
+  return inventory(products, components, refs, true)
 }
 
 export function cdxInventory(doc: Doc): Inventory {
@@ -148,5 +154,5 @@ export function cdxInventory(doc: Doc): Inventory {
   for (const { data, path } of entries(doc.dependencies, '/dependencies')) {
     refs.check([data.ref, ...(data.dependsOn ?? []), ...(data.provides ?? [])], path, /^urn:cdx:/i)
   }
-  return inventory(products, components, refs.flags, false)
+  return inventory(products, components, refs, false)
 }

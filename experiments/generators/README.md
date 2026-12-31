@@ -1,6 +1,6 @@
 # 같은 프로젝트인데 SBOM 부품 수가 왜 다를까?
 
-**Syft · Trivy · cdxgen · BomLens 비교** · 2026-12-31 · npm 잠금 파일 2개 · sbom-kr 0.1.1과 0.2.0
+**Syft · Trivy · cdxgen · BomLens 비교** · 2026-12-31 · npm 잠금 파일 2개 · sbom-kr 0.1.1~0.3.0 개발판
 
 Express 5.3.0을 사용하는 예제 앱의 CycloneDX 파일을 열면 부품이 각각 **70개, 69개, 68개, 68개** 나옵니다. 네 파일을 패키지 이름과 버전으로 맞춰 보니 모두 같은 68개였습니다. Syft에는 앱 자체와 잠금 파일, Trivy에는 잠금 파일이 추가로 들어 있었습니다.
 
@@ -41,17 +41,26 @@ BomLens는 공식 이미지의 [정적 분석 경로](https://github.com/sktelec
 
 원본 ZIP에서 `express-app.syft.cdx.json`을 [검사기](https://cheonan-agent.github.io/sbom-kr/)로 열면 **부품 69개 · 잠금 파일 1개 제외**가 표시됩니다. 마지막 행인 `/components/69`는 잠금 파일입니다. Syft가 앱 자체를 버전이 있는 라이브러리로 기록한 행은 유지하므로 위의 npm 의존성 68개보다 하나 많습니다. [제외 조건과 한계](../../docs/rules.md#잠금-파일은-언제-제외하나요)
 
-### 세 가지 기준으로 검사하면
+### 같은 원본 10개를 네 가지 기준으로 검사하면
 
-| 0.2.0 검사 기준 | 종료 0 | 종료 1 | 차단 사유 |
+| 0.3.0 검사 기준 | 종료 0 | 종료 1 | 차단 사유 |
 |---|---:|---:|---|
 | 기본 점검 | 10 | 0 | 없음 |
 | SKT 공급사 예시 | 4 | 6 | Syft와 Trivy의 제품 정보 미비(DOC-01) |
 | 의료기기 입찰 예시 | 2 | 8 | CycloneDX 8개의 부품별 공급자 미기재(CMP-04) |
+| CISA 2026 | 10 | 0 | 없음. 10개 모두 생산자와 서명 등 검토 필요 |
 
 Trivy의 SPDX 2개는 공급자를 `NOASSERTION`으로 명시해 검토 대상으로 남습니다. 종료 0이어도 공급자와 실제 배포본의 일치를 확인해야 합니다. 이 표는 선택한 규칙에 따른 결과입니다. 생성기 품질이나 납품 가능 여부를 판정하지 않습니다.
 
-[회귀 테스트](../../tests/generators.test.ts)는 ZIP 전체와 개별 파일의 해시를 확인하고 30건의 부품 수, 지적 내용, 종료 코드, 보고서 스키마를 검사합니다. [오프라인 브라우저 테스트](../../scripts/browser.mjs)는 같은 30건의 다운로드 결과를 CLI와 대조합니다. 저장소 최상위 폴더에서 [개발 환경](../../README.md)을 준비하고 `npm test`, `npm run test:web` 순서로 실행하세요.
+[0.3.0 결과 CSV](results/checks-0.3.0.csv)의 한 행은 파일 하나를 한 기준으로 검사한 결과입니다. `block`과 `warn`은 지적 건수의 합계이며, `manualWithinWarn`은 검토 건수 중 수동 확인할 건수입니다. 화면 상단은 **규칙 수**를 표시하므로 합계가 다를 수 있습니다. 네 기준을 함께 비교하면 파일마다 SKT 또는 의료기기 예시에서 차단되어 10개 모두 종료 1입니다.
+
+[회귀 테스트](../../tests/generators.test.ts)는 ZIP 전체와 개별 파일의 해시를 확인하고 개별 검사 40건과 비교 10건의 부품 수, 지적 내용, 종료 코드, 보고서 스키마를 검사합니다. [오프라인 브라우저 테스트](../../scripts/browser.mjs)는 같은 50건을 CLI와 대조합니다. 저장소 최상위 폴더에서 [개발 환경](../../README.md)을 준비하고 `npm test`, `npm run test:web` 순서로 실행하세요.
+
+기존 세 기준 30건은 버전 번호 두 개를 제외하고 0.2.0과 JSON 내용이 모두 일치했습니다. 재현하려면 [v0.2.0 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip)을 별도 폴더에 풀고 첫 경로를 실제 위치로 바꾸세요. [비교 스크립트](../../scripts/regress.mjs)는 기존 CLI의 SHA-256과 원본 파일 해시를 확인한 뒤 결과를 CSV로 출력합니다.
+
+```sh
+node scripts/regress.mjs ../sbom-kr-0.2.0/dist/cli.mjs > regression.csv
+```
 
 ## 입력과 판정 방법
 

@@ -1,5 +1,13 @@
 # sbom-kr · 실제 파일 검증 기록
 
+## 0.3.0 개발판 · 네 가지 기준 비교
+
+2026-12-31, Windows x64, Node.js 26.15.0, Chrome 159.0.8154.113에서 검증했습니다. [파일별 결과 CSV](../experiments/generators/results/checks-0.3.0.csv) · [재현 방법](../experiments/generators/README.md) · [웹 비교 화면](comparison.png)
+
+- `npm test` 76개가 통과했습니다. 생성기 원본 10개의 개별 검사 40건과 비교 10건에서 엔진과 CLI의 결과가 일치했습니다. 일반 테스트와 별도로 GitHub에서 내보낸 Express UI·API 원본 테스트 3개도 통과했습니다.
+- 오프라인으로 설치한 CLI로 같은 회귀 시험을 반복했습니다. 기존 세 기준 30건은 0.2.0과 엔진·정책 버전 외에 차이가 없었습니다. CISA 참고 기준에서는 모든 파일에 검토 항목이 남았습니다.
+- `npm run test:web`의 기본 표본은 개별 보고서 44건과 비교 보고서 12건입니다. 로컬에서 Express UI·API 원본 두 개를 추가로 지정해 개별 52건, 비교 14건을 CLI와 대조했습니다. 외부 요청과 브라우저 오류는 각각 0건이었습니다.
+
 ## 0.2.0 · 생성기 4종 회귀 테스트
 
 2026-12-31에 [같은 원본 10개로 0.1.1과 0.2.0을 비교](../experiments/generators/README.md)했습니다. [변경 전](../experiments/generators/results/checks.csv)과 [변경 후](../experiments/generators/results/checks-0.2.0.csv)의 각 행에 원본 SHA-256이 있습니다. 부품·의존 관계 집계 파일 3개는 다시 생성해도 바이트 단위로 같았습니다.

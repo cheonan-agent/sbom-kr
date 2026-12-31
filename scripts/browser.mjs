@@ -35,19 +35,64 @@ const same=async(expected)=>{
   if(expected.excludedLockfileCount) assert(meta.includes('잠금 파일 '+expected.excludedLockfileCount+'개 제외'))
   else assert(!meta.includes('잠금 파일'))
 }
-const profiles=['base','skt-example','skai-2026']
+const profiles=['base','skt-example','skai-2026','cisa-2026']
+const fromCli=(...args)=>{
+  const cli=spawnSync(process.execPath,['dist/cli.mjs',...args,'--json'],{encoding:'utf8',timeout:15000,windowsHide:true})
+  assert.ifError(cli.error)
+  assert(cli.status===0||cli.status===1,'CLI failed')
+  const expected=JSON.parse(cli.stdout)
+  assert.equal(cli.status,expected.exitCode)
+  return expected
+}
+const compare=page.locator('#compare')
+const verifyComparison=async (expected)=>{
+  await compare.click()
+  await page.locator('#comparison').waitFor()
+  const got=JSON.parse(await download('#save-comparison'))
+  assert(isDeepStrictEqual(got,expected),'web/CLI comparison mismatch')
+  assert.deepEqual(got.reports.map(r=>r.profile),profiles)
+  assert(await page.locator('#request').isHidden()&&await page.locator('#save-json').isHidden())
+  assert(!/[@]|synthetic-user|PRIVATE_MARKER/.test(await report.innerText()))
+  const matrix=await page.locator('#matrix tbody tr').evaluateAll(rows=>rows.map(row=>({
+    id:row.dataset.rule,diff:row.dataset.diff,
+    cells:[...row.querySelectorAll('td')].map(td=>({status:td.className,label:td.lastElementChild.textContent})),
+  })))
+  const ids=new Set(expected.reports.flatMap(r=>r.applied))
+  assert.deepEqual(new Set(matrix.map(row=>row.id)),ids)
+  const cards=await page.locator('#profile-cards button').evaluateAll(buttons=>buttons.map(b=>
+    [...b.querySelectorAll('b')].map(n=>Number(n.textContent))))
+  for(const [i,r] of expected.reports.entries()){
+    const totals=[0,0]
+    for(const {id,cells} of matrix){
+      const findings=r.findings.filter(f=>f.id===id)
+      const count=findings.reduce((n,f)=>n+f.count,0)
+      const status=!r.applied.includes(id)?'na':findings.some(f=>f.level==='block')?'block':count?'warn':'clear'
+      assert.equal(cells[i].status,status)
+      if(count){
+        const blocks=findings.reduce((n,f)=>n+(f.level==='block'?f.count:0),0)
+        const parts=[]
+        if(blocks)parts.push('필수 보완 '+blocks+'건')
+        if(count>blocks)parts.push('검토 '+(count-blocks)+'건')
+        assert.equal(cells[i].label,parts.join(' / '))
+        totals[status==='block'?0:1]++
+      }
+    }
+    assert.deepEqual(cards[i],totals)
+  }
+  const changed=matrix.filter(row=>new Set(row.cells.map(c=>c.status+c.label)).size>1)
+  assert.deepEqual(matrix.filter(row=>row.diff==='true'),changed)
+}
 const compareProfiles=async file=>{
   await choose(file)
+  const expected=fromCli('check',file,'--compare')
+  await verifyComparison(expected)
+  await page.locator('#profile-cards [data-profile=base]').click()
   for(const profile of profiles){
     await page.locator('[value="'+profile+'"]').check()
     await report.waitFor()
-    const cli=spawnSync(process.execPath,['dist/cli.mjs','check',file,'--json','--profile',profile],
-      {encoding:'utf8',timeout:15000,windowsHide:true})
-    assert.ifError(cli.error)
-    assert(cli.status===0||cli.status===1,'CLI failed')
-    const expected=JSON.parse(cli.stdout)
-    assert.equal(cli.status,expected.exitCode)
-    await same(expected)
+    const single=fromCli('check',file,'--profile',profile)
+    assert(isDeepStrictEqual(single,expected.reports.find(r=>r.profile===profile)),'single/compared mismatch')
+    await same(single)
     assert(!/[@]|synthetic-user/.test(await report.innerText()))
   }
   await page.locator('[value=base]').check()
@@ -61,7 +106,14 @@ try{
   await report.waitFor()
   await same(JSON.parse(readFileSync('contracts/expected/supplier.skt-example.json','utf8').replace('"skt-example"','"base"')))
   await screen('initial')
-  await page.locator('[value=skai-2026]').check()
+  const demo=fromCli('demo','--compare')
+  await verifyComparison(demo)
+  await page.locator('#differences').check()
+  assert.equal(await page.locator('#matrix tbody tr[data-diff=false]:visible').count(),0)
+  await screen('comparison')
+  await page.locator('#matrix tr[data-rule=CMP-04] td:nth-of-type(3) button').click()
+  assert(await page.locator('[value=skai-2026]').isChecked())
+  assert(await page.locator('#items details[data-rule=CMP-04][open]').first().isVisible())
   await report.waitFor()
   await same(JSON.parse(readFileSync('contracts/expected/supplier.skai-2026.json','utf8')))
   await page.locator('#request').click()
@@ -69,6 +121,12 @@ try{
   const letter=await download('#save-md')
   assert(letter.includes('CMP-04') && !letter.includes('SHR-02') && !letter.includes('synthetic-user'))
   await page.locator('#letter button').first().click()
+  await compare.click()
+  await page.locator('#profile-cards [data-profile=cisa-2026]').click()
+  await same(demo.reports[3])
+  await page.locator('#request').click()
+  assert((await download('#save-md')).includes('CISA 2026'))
+  await page.keyboard.press('Escape')
   await page.locator('[value=base]').check()
   await report.waitFor()
   await page.locator('#demo-spdx').click()
@@ -102,13 +160,27 @@ try{
     await page.setViewportSize({width,height:850})
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow at '+width)
     if(width===390)await screen('mobile')
+    await compare.click()
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'comparison overflow at '+width)
+    if(width===390)await screen('comparison-mobile')
+    await compare.click()
   }
+  await compare.click()
   await page.locator('#clear').click()
   assert(await report.isHidden())
+  assert.equal(await page.locator('#matrix tbody tr').count(),0)
+  assert.equal(await page.locator('#profile-cards button').count(),0)
+  await page.locator('#demo-cdx').click()
+  await report.waitFor()
+  await compare.click()
   await page.locator('#file').setInputFiles({name:'secret-demo.json',mimeType:'application/json',buffer:Buffer.from('{"bad":"do-not-echo"')})
   await page.locator('#status.error').waitFor()
+  assert(await report.isHidden())
+  assert.equal(await page.locator('#matrix tbody tr').count(),0)
   assert(!/do-not-echo|secret-demo/.test(await page.locator('body').innerText()))
   const fixture=JSON.parse(readFileSync('contracts/inputs/supplier.cdx.json','utf8'))
+  fixture.components[0].purl='invalid'
+  delete fixture.components[1].purl
   fixture.components[0].name='<img src="https://example.invalid" onerror="alert(1)">'
   const payload=JSON.stringify(fixture)
   await page.locator('#drop').evaluate((box,body)=>{
@@ -119,9 +191,15 @@ try{
   await report.waitFor()
   assert.equal(await page.locator('img').count(),0)
   assert.equal(await page.locator('#origin').textContent(),'내 파일')
+  assert(await page.locator('#single').isVisible())
+  await compare.click()
+  assert(!(await download('#save-comparison')).includes('example.invalid'))
+  assert.equal(await page.locator('#matrix tr[data-rule=CMP-02] td:nth-of-type(2) button').textContent(),
+    '필수 보완 1건 / 검토 1건')
   assert.equal(errors.length,0)
   assert.equal(attempts.length,0)
   console.log(JSON.stringify({browser:browser.version(),offline:true,externalRequests:0,errors:0,
     webCliPairs:(files.length+originals.length)*profiles.length,generatorPairs:originals.length*profiles.length,
+    comparisons:files.length+originals.length+1,generatorComparisons:originals.length,drillDown:true,
     exampleChecks:4,profileSwitch:true,recipientDownload:true,dragAndDrop:true,viewportWidths:6,reset:true,malformedInput:true}))
 } finally { await browser.close() }
