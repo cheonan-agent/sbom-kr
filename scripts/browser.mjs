@@ -32,8 +32,8 @@ const same=async(expected)=>{
   const got=JSON.parse(await download('#save-json'))
   assert(isDeepStrictEqual(got,expected),'web/CLI report mismatch')
   const meta=await page.locator('#meta').textContent()
-  if(expected.excludedLockfileCount) assert(meta.includes('잠금 파일 '+expected.excludedLockfileCount+'개 제외'))
-  else assert(!meta.includes('잠금 파일'))
+  if(expected.excludedLockfileCount) assert(meta.includes('파일 항목 '+expected.excludedLockfileCount+'개 제외'))
+  else assert(!meta.includes('파일 항목'))
 }
 const profiles=['base','skt-example','skai-2026','cisa-2026']
 const fromCli=(...args)=>{

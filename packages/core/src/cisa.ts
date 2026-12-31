@@ -2,18 +2,11 @@
 // reason and a structural path. No lookup, signature verification or inference
 // of the identity of a producer from the delivery organization is performed.
 import { object, type Entry, type Inventory } from './adapters.ts'
-import { field, identifier, invalid, missing, supplier, unclear } from './fields.ts'
+import { field, identifier, invalid, known, missing, supplier, unclear } from './fields.ts'
 import type { Doc, Observation, Reason } from './types.ts'
 
 type Result = Observation | undefined
 const manual = (location: string, reason: Reason): Observation => ({state:'manual', location, reason})
-
-// Prefer an explicit uncertainty over treating a placeholder as a name.
-function nameIssue(value: unknown, path: string): Result {
-  const issue = field(value, path)
-  if (issue) return issue
-  if (/^(?:unknown|unspecified|withheld|redacted|n\/a)$/i.test((value as string).trim())) return unclear(path)
-}
 
 // Strip the optional contact only for name checks. Privacy scans the original.
 function partyName(value: string) {
@@ -29,17 +22,17 @@ export function producer(entry: Entry, spdx: boolean): Result {
   let issue: Result
   if (spdx) {
     const origin = data.originator
-    issue = typeof origin === 'string' ? nameIssue(partyName(origin), loc) : field(origin, loc)
+    issue = typeof origin === 'string' ? known(partyName(origin), loc) : field(origin, loc)
     if (!issue && !/^(?:Organization|Person):/i.test(origin.trim())) issue = unclear(loc)
   } else {
-    issue = object(data.manufacturer) ? nameIssue(data.manufacturer.name, loc + '/name') :
+    issue = object(data.manufacturer) ? known(data.manufacturer.name, loc + '/name') :
       data.manufacturer === undefined ? missing(loc) : invalid(loc)
     if (data.authors !== undefined) {
       if (!Array.isArray(data.authors) && issue) issue = invalid(path + '/authors')
       else if (issue) {
         for (const [i, person] of data.authors.entries()) {
           const at = path + '/authors/' + i
-          const problem = object(person) ? nameIssue(person.name, at + '/name') : invalid(at)
+          const problem = object(person) ? known(person.name, at + '/name') : invalid(at)
           if (!problem) return
           if (issue.state === 'missing') issue = problem
         }
@@ -105,15 +98,23 @@ export function identification(entry: Entry, spdx: boolean): Result {
   return purl.state === 'missing' ? fallback ?? purl : purl
 }
 
-// A declared person/organization whose name matches a generator is ambiguous.
+// The author is the entity that operates the tool. A name that matches the tool or
+// its vendor is ambiguous, because generators fill it in when nobody is named.
+// SPDX has no vendor field, so list the creators that these two write by default.
+const defaultCreators: Record<string, string> = { syft: 'anchore, inc', trivy: 'aquasecurity' }
+
 // Do not take the existence of a tool entry itself as evidence of authorship.
 export function author(doc: Doc, spdx: boolean): Result {
   const loc = spdx ? '/creationInfo/creators' : '/metadata/authors'
   const tools = new Set<string>()
   function normalized(value: string) { return value.trim().toLowerCase().replace(/\s+/g, ' ') }
+  function addTool(name: string) {
+    tools.add(name)
+    if (Object.hasOwn(defaultCreators, name)) tools.add(defaultCreators[name])
+  }
   let issue = missing(loc)
   function candidate(value: unknown, at: string): boolean {
-    const problem = nameIssue(value, at)
+    const problem = known(value, at)
     if (problem) {
       if (issue.state === 'missing') issue = problem
       return false
@@ -130,8 +131,8 @@ export function author(doc: Doc, spdx: boolean): Result {
     for (const creator of creators) {
       if (!creator.startsWith('Tool:')) continue
       const name = normalized(creator.slice(5))
-      tools.add(name)
-      tools.add(name.replace(/[- /@]v?\d+(?:\.\d+)+.*$/, ''))
+      addTool(name)
+      addTool(name.replace(/[- /@]v?\d+(?:\.\d+)+.*$/, ''))
     }
     for (const [i, creator] of creators.entries()) {
       if (/^(?:Person|Organization):/i.test(creator.trim()) && candidate(partyName(creator), loc + '/' + i)) return
@@ -142,7 +143,11 @@ export function author(doc: Doc, spdx: boolean): Result {
     for (const t of Array.isArray(list) ? list : [...(list?.components ?? []), ...(list?.services ?? [])]) {
       if (typeof t.name !== 'string') continue
       const name = normalized(t.name)
-      tools.add(name)
+      addTool(name)
+      for (const vendor of [t.vendor, t.author, t.publisher, t.group, t.manufacturer?.name, t.supplier?.name,
+        t.provider?.name, ...(Array.isArray(t.authors) ? t.authors.map((a: unknown) => object(a) && a.name) : [])]) {
+        if (typeof vendor === 'string' && vendor.trim()) tools.add(normalized(vendor))
+      }
       if (typeof t.version === 'string') {
         for (const sep of [' ', '-', '@']) tools.add(name + sep + normalized(t.version))
       }
@@ -173,7 +178,7 @@ export function context(doc: Doc, spdx: boolean): Result {
     if (!object(stage)) continue
     if (stage.name === undefined && buildPhases.has(stage.phase)) return
     if (stage.name === undefined && otherPhases.has(stage.phase)) review = true
-    if (stage.phase === undefined && !nameIssue(stage.name, loc)) review = true
+    if (stage.phase === undefined && !known(stage.name, loc)) review = true
   }
   return review ? manual(loc, 'context_evidence') : invalid(loc)
 }

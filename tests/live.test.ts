@@ -50,6 +50,8 @@ function verify(input: string | URL) {
     assert.equal(report.componentCount, 57)
     assert.equal(report.exitCode, strict ? 1 : 0)
     const expected = [
+      // Dependency ranges such as ^5.0.0 name no exact version.
+      ['CMP-01', 'unknown', 'field_uncertain', 41, 'warn'],
       ['CMP-03', 'missing', 'not_provided', 9, strict ? 'block' : 'warn'],
       ...(cisa ? [] : [['CMP-04', 'missing', 'not_provided', 57, strict ? 'block' : 'warn']]),
       ['CMP-05', 'missing', 'not_provided', cisa ? 58 : 57, 'warn'],

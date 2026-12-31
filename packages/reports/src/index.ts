@@ -12,7 +12,7 @@ export const titles:Record<RuleId,string> = {
   'DOC-01':'제품 이름·버전', 'DOC-02':'생성 일시·도구',
   'DOC-03':'SBOM 작성자', 'DOC-04':'생성 단계', 'DOC-05':'SBOM 개정 번호', 'DOC-06':'작성자 서명',
   'EVD-01':'배포본 대조', 'EVD-02':'지원 종료 근거', 'REL-01':'내부 참조 관계', 'REL-02':'의존 관계 기재',
-  'SHR-01':'인증정보 포함 URL 후보', 'SHR-02':'내부 주소·개인 경로 후보', 'SHR-03':'이메일 후보'
+  'SHR-01':'인증정보 후보', 'SHR-02':'내부 주소·개인 경로 후보', 'SHR-03':'이메일 후보'
 }
 const actions:Record<RuleId,string> = {
   'CMP-01':'빌드 기록과 잠금 파일에서 각 부품의 정확한 이름과 버전을 확인해 주세요.',
@@ -32,7 +32,7 @@ const actions:Record<RuleId,string> = {
   'EVD-02':'각 부품 버전의 지원 종료 여부와 근거가 되는 공급사 자료를 준비해 주세요.',
   'REL-01':'문서 안의 고유 ID와 의존 관계 양쪽의 참조를 대조해 주세요.',
   'REL-02':'직접·전이 의존 관계를 빌드 기록과 대조하고, 관계가 없다면 그 근거를 남겨 주세요.',
-  'SHR-01':'외부 공유를 멈추고 URL의 사용자 정보가 필요한지 확인하세요. 실제 비밀이라면 사내 대응 절차를 따르세요.',
+  'SHR-01':'외부 공유를 멈추고 비밀번호·토큰·개인키가 실제 값인지 확인하세요. 실제 비밀이라면 사내 대응 절차에 따라 교체 여부를 결정하세요.',
   'SHR-02':'내부 정보가 외부에 필요한지 확인하고 불필요한 경우 생성 단계에서 제외해 주세요.',
   'SHR-03':'연락처 공개 범위와 저작권 고지 의무를 함께 확인하세요. 저작권 문구는 일괄 삭제하지 마세요.'
 }
@@ -43,7 +43,7 @@ export const reasons:Record<Reason,string> = {
   external_version_range:'외부 부품의 버전 범위',
   not_provided:'미기재', no_assertion:'판단 유보',explicit_none:'없음으로 명시',branch_ref:'브랜치 값 확인',field_uncertain:'추가 확인',
   malformed:'형식 오류',purl_exception:'예외 여부 확인',id_collision:'ID 중복',unresolved_local_ref:'참조 대상 없음',release_evidence:'빌드 근거 필요',
-  eol_evidence:'지원 자료 필요',embedded_credential:'사용자 정보 포함',private_host:'내부 주소',home_path:'사용자 홈 경로',email:'공개 범위 검토'
+  eol_evidence:'지원 자료 필요',embedded_credential:'인증정보 포함',private_host:'내부 주소',home_path:'사용자 홈 경로',email:'공개 범위 검토'
 }
 export const categoryNames={block:'필수 보완',privacy:'공개 전 검토',quality:'기재 검토',manual:'별도 확인'}
 export type Category = keyof typeof categoryNames
@@ -56,13 +56,19 @@ export function category(f:Finding):Category {
 export function action(f:Finding,profile?:Profile):string {
   if(f.reason==='producer_unconfirmed') return '기재된 공급자가 실제 생산자인지 확인하고, 개발 주체가 다르면 그 이름을 별도로 기록해 주세요.'
   if(f.reason==='identifier_review') return '기재된 식별자로 해당 제품이나 부품을 구별할 수 있는지 확인해 주세요.'
-  if(f.reason==='author_review') return '생성 도구의 이름이 작성자로 기록됐는지 확인하고 실제 작성자나 조직을 기재해 주세요.'
+  if(f.reason==='author_review') return '생성 도구나 도구 제조사의 이름이 작성자로 기록됐는지 확인하고, SBOM을 작성한 조직이나 사람을 기재해 주세요.'
   if(f.reason==='signature_unverified') return '서명 항목을 발견했습니다. 별도 검증 도구로 서명의 유효성과 작성자 신원을 확인해 주세요.'
   if(profile==='cisa-2026' && f.id==='CMP-03') return '제품과 부품의 라이선스 식별자 또는 조건을 원문과 대조해 주세요.'
   if(profile==='cisa-2026' && f.id==='CMP-05') return '실행 가능한 제품·부품의 해시 값과 알고리즘을 확인하세요. 산출물에 접근할 수 없다면 미확인 사유를 적어 주세요.'
   if(f.reason==='external_version_range') return '실행 환경에서 제공하는 부품의 실제 버전이 지정된 범위에 드는지 확인해 주세요.'
   if(f.reason==='purl_exception') return '자체 개발 부품 등 PURL 예외인지 확인하고 해당 근거를 남겨 주세요.'
-  if(f.reason==='branch_ref') return '브랜치명이 기록되어 있습니다. 납품한 릴리스 태그 또는 빌드 번호를 확인해 주세요.'
+  if(f.reason==='branch_ref') return f.id==='CMP-01'
+    ?'브랜치명이 버전으로 기록되어 있습니다. 실제 사용한 부품의 버전이나 커밋을 확인해 주세요.'
+    :'브랜치명이 기록되어 있습니다. 납품한 릴리스 태그 또는 빌드 번호를 확인해 주세요.'
+  if(f.id==='CMP-01'&&f.reason==='field_uncertain') return '버전이 범위, 변수 또는 ‘알 수 없음’ 같은 표시로 기록되어 있습니다. 실제 포함된 버전을 확인하고, 확인할 수 없다면 그 사유를 남겨 주세요.'
+  if(f.id==='DOC-01'&&f.reason==='field_uncertain') return '제품 버전이 범위나 ‘알 수 없음’ 같은 표시로 기록되어 있습니다. 납품한 릴리스의 정확한 버전을 확인해 주세요.'
+  // An empty list may be correct, but it is also what a failed collection looks like.
+  if(f.id==='EVD-01'&&f.state==='missing') return '부품이 하나도 집계되지 않았습니다. 수집 범위와 생성 설정을 확인하고, 의존성이 실제로 없다면 그 근거를 남겨 주세요.'
   return actions[f.id]
 }
 export function basis(f:Finding,p:Profile):string {
@@ -79,7 +85,7 @@ export function positions(f:Finding):string {
 export const disclaimer='비공식 참고용 · 선택 항목만 검사하며 납품 승인, 취약점 유무, 배포본 일치를 보증하지 않습니다.'
 export const cisaScope='CISA 2026은 제품 후보가 하나일 때 라이선스·해시·생산자·식별자 검사에 제품도 포함합니다.'
 function lockfileNote(count:number):string {
-  return '잠금 파일 '+count+'개를 부품 집계에서 제외했습니다. 참조 관계와 공개 전 검토에는 포함했습니다.'
+  return '파일 항목 '+count+'개(잠금 파일 등)를 부품 집계에서 제외했습니다. 참조 관계와 공개 전 검토에는 포함했습니다.'
 }
 export function summary(r:Report):string {
   const rows=['sbom-kr '+r.engineVersion+'  /  '+profileNames[r.profile]+'  /  '+r.format,

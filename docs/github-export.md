@@ -20,7 +20,7 @@ node dist/cli.mjs check downloaded.json --profile base --out review-01
 
 `review-01/report.json`에서 판정과 대표 위치를, `review-01/request.md`에서 보완 요청 문구를 확인합니다. 종료 코드 1은 차단 항목이 발견된 경우이므로 두 파일을 확인하세요. 코드 2는 검사 또는 저장 과정에 오류가 생긴 경우입니다.
 
-sbom-kr 0.2.0은 SPDX 2.3 및 CycloneDX 1.6·1.7 JSON을 지원합니다. [GitHub API 문서](https://docs.github.com/en/rest/dependency-graph/sboms)에 등장하는 구형 `sbom` 래퍼와 일반 SPDX JSON을 구분합니다. `sbom_url`만 들어 있는 비동기 응답을 받았다면 생성이 끝난 뒤 실제 JSON을 내려받으세요.
+sbom-kr 0.3.1은 SPDX 2.3 및 CycloneDX 1.6·1.7 JSON을 지원합니다. [GitHub API 문서](https://docs.github.com/en/rest/dependency-graph/sboms)에 등장하는 구형 `sbom` 래퍼와 일반 SPDX JSON을 구분합니다. `sbom_url`만 들어 있는 비동기 응답을 받았다면 생성이 끝난 뒤 실제 JSON을 내려받으세요.
 
 ## 3. 결과 해석 연습
 
@@ -38,8 +38,10 @@ node dist/cli.mjs check contracts/inputs/repo.spdx.json --json
 | CMP-05 | 개별 부품의 해시가 비어 있습니다 | 배포에 쓴 해당 파일의 해시 |
 | EVD-01 | 일치 여부를 별도 자료로 확인해야 합니다 | 배포 산출물과의 대조 기록 |
 
+GitHub 내보내기는 잠금 파일이 없는 의존성을 `^5.0.0` 같은 범위로 적기도 합니다. [Express 표본](../fixtures/express.redacted.spdx.json)에서는 부품 57개 중 41개가 해당합니다. 이런 부품은 CMP-01에서 확인을 요청하므로 빌드 기록에서 실제로 들어간 버전을 찾으세요.
+
 이 예제는 차단 항목이 없어 종료 코드가 0입니다. 그래도 EVD-01 검토는 남습니다. [GitHub 수집 범위](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-graph-data)에 따르면 일부 생태계는 빌드 시점에 간접 의존성을 결정합니다. 공급사와 검토자가 직접·전이 의존성을 대조하고 차이를 설명할 수 있도록 근거를 보관하세요.
 
 [문서 목록](README.md) · [검사 기준과 종료 코드](rules.md) · [외부 공유 점검표](before-sharing.md)
 
-검토일 2026-12-31 · sbom-kr 0.2.0
+검토일 2026-12-31 · sbom-kr 0.3.1

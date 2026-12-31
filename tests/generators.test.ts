@@ -50,7 +50,8 @@ function verifyCisa(report: Report, tool: string, spdx: boolean) {
     ...(tool === 'cdxgen' ? [] : [missing('CMP-07')]),
     ...(syftOrTrivy ? [missing('DOC-01')] : []),
     ...(syftOrTrivy && !spdx ? [missing('DOC-03'), missing('DOC-04')] : []),
-    ...(tool === 'bomlens' ? [['DOC-03','manual','author_review',1]] : []),
+    // These tools write their own name or vendor as the author when nobody is named.
+    ...(tool === 'bomlens' || tool === 'cdxgen' || (tool === 'trivy' && spdx) ? [['DOC-03','manual','author_review',1]] : []),
     ...(spdx ? [
       ['DOC-04','manual','context_evidence',1],
       ['DOC-05','manual','revision_evidence',1],
@@ -123,7 +124,7 @@ for (const {name, bytes} of generatorFixtures()) {
     verifyCli(file, ['--compare'], comparison)
     for (const text of [comparisonSummary(comparison), comparisonMarkdown(comparison)]) {
       assert.doesNotMatch(text, sensitive)
-      assert.equal(text.includes('잠금 파일 1개'), hasLock)
+      assert.equal(text.includes('파일 항목 1개'), hasLock)
     }
     assert.deepEqual(readFileSync(file), bytes)
   })

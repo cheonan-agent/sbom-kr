@@ -1,6 +1,6 @@
 # sbom-kr 검사 기준과 종료 코드
 
-**0.3.0 · 검토일 2026-12-31 · 비공식 참고용**
+**0.3.1 · 검토일 2026-12-31 · 비공식 참고용**
 
 이 문서에서 ‘차단’은 해당 정책에서 CLI가 종료 코드 1을 반환한다는 뜻입니다. 납품처가 내리는 승인·반려 결과는 별도로 확인하세요. 전체 20개 규칙 중 `base`와 `skt-example`은 각각 12개, `skai-2026`은 13개, `cisa-2026`은 17개를 적용합니다.
 
@@ -71,7 +71,7 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 | REL-02 | 의존 관계 기재 여부 | 미적용 | 미적용 | 미적용 | 수동 |
 | EVD-01 | 출시 버전과 배포 파일·의존성의 대조 근거 | 수동 | 수동 | 수동 | 수동 |
 | EVD-02 | 부품별 지원 종료 여부와 근거 | 미적용 | 미적용 | 수동 | 미적용 |
-| SHR-01 | 비밀번호나 토큰이 들어간 URL 후보 | 차단 | 차단 | 차단 | 차단 |
+| SHR-01 | 비밀번호·토큰·개인키 후보 | 차단 | 차단 | 차단 | 차단 |
 | SHR-02 | 내부 주소·사용자 홈 경로 후보 | 검토 | 검토 | 검토 | 검토 |
 | SHR-03 | 이메일 후보 | 검토 | 검토 | 검토 | 검토 |
 
@@ -81,8 +81,8 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 
 ### DOC-01 · DOC-02
 
-- 제품 버전이 `main` 또는 `HEAD`처럼 브랜치를 가리키면 출시 버전을 확인하세요. SPDX의 문서 이름만으로 제출 대상 제품을 확정할 수 없습니다. [GitHub 사례](github-export.md)를 참고하세요.
-- 생성 도구의 이름과 버전은 SPDX의 `creationInfo.creators`, CycloneDX의 `metadata.tools`에서 찾습니다. CycloneDX에서 도구를 `components`나 `services`로 기록한 경우 두 목록을 모두 확인합니다.
+- 제품 버전이 `main`·`HEAD` 같은 브랜치, `1.x` 같은 범위, `latest`·`UNKNOWN`처럼 숫자가 없는 표시이면 출시 버전을 확인하세요. SPDX의 문서 이름만으로 제출 대상 제품을 확정할 수 없습니다. [GitHub 사례](github-export.md)를 참고하세요.
+- 생성 도구의 이름과 버전은 SPDX의 `creationInfo.creators`, CycloneDX의 `metadata.tools`에서 찾습니다. CycloneDX에서 도구를 `components`나 `services`로 기록한 경우 두 목록을 모두 확인합니다. 도구 이름이나 버전이 `unknown`이면 미확인으로 분류합니다.
 
 ### CISA 전용 규칙
 
@@ -90,7 +90,7 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 
 | 규칙 | 확인하는 내용과 후속 조치 |
 |---|---|
-| DOC-03 | SPDX의 `Person`·`Organization`, CycloneDX의 `metadata.authors`·`metadata.manufacturer`에서 작성자 이름을 찾습니다. 생성 도구 이름과 겹치면 실제 작성자를 확인하세요. |
+| DOC-03 | SPDX의 `Person`·`Organization`, CycloneDX의 `metadata.authors`·`metadata.manufacturer`에서 작성자 이름을 찾습니다. 생성 도구나 그 제조사의 이름과 겹치면 실제 작성자를 확인하세요. 작성자를 지정하지 않으면 Syft·Trivy의 SPDX와 cdxgen의 CycloneDX는 제조사를 작성자로 적습니다. |
 | DOC-04 | CycloneDX의 `metadata.lifecycles`에서 `pre-build`, `build`, `post-build`를 찾습니다. 그 밖의 표준 단계, 사용자 정의 이름, SPDX는 생성 기록과 대조하세요. |
 | DOC-05 | CycloneDX 최상위 `version`에 양의 정수를 기재했는지 확인합니다. SPDX는 별도 개정 이력으로 확인하세요. |
 | DOC-06 | CycloneDX 최상위 `signature`가 있으면 비어 있지 않은 객체인지 확인합니다. 서명의 유효성과 작성자 신원은 검증하지 않습니다. 내장 또는 별도 서명을 담당자가 검증하세요. |
@@ -103,6 +103,8 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 ### CMP-01 · CMP-02 · CMP-03
 
 - 이름과 버전이 빠졌다면 잠금 파일과 빌드 명세를 대조하세요. PURL은 실제 생태계의 타입·네임스페이스·이름·버전과 일치하는지 검토하세요.
+- 버전이 `^5.0.0`, `1.x`, `[1.0,2.0)` 같은 범위이거나 `main` 같은 브랜치, `latest`·`UNKNOWN`처럼 숫자가 없는 표시이면 차단하지 않고 확인을 요청합니다. 이런 값으로는 납품물에 들어간 부품 하나를 특정할 수 없습니다. `=1.0`, 커밋 해시, `1.2.3-4ubuntu1~22.04` 같은 배포판 버전은 정확한 버전으로 봅니다.
+- 공급자나 라이선스가 `unknown`, `n/a` 같은 단어로만 적혀 있으면 미확인으로 분류합니다. 버전을 모른다는 사실은 그대로 적어 두고, 확인할 수 없는 이유를 함께 남기세요.
 - SPDX의 `NOASSERTION`은 판단 유보, 허용된 필드의 `NONE`은 없음의 명시입니다. 정보를 확정할 수 없는 상태와 미기재를 구분합니다. 라이선스 식별 정보가 있어도 이용 범위·고지 의무는 별도 검토 대상입니다.
 
 #### 외부 부품의 버전 범위
@@ -119,16 +121,26 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 ### REL-01 · EVD-01 · EVD-02
 
 - 원본의 `SPDXID`·`bom-ref`와 관계의 양 끝을 확인하세요. 대상은 문서 내부 참조입니다. 외부 참조를 직접 내려받지 않습니다.
-- EVD-01은 항상 수동 검토로 남습니다. 배포 제품을 가리키는 빌드 기록, 잠금 파일, 배포본 대조표를 보관하세요. 부품이 0개인 경우에도 목록이 완전한지 확인해야 합니다.
+- EVD-01은 항상 수동 검토로 남습니다. 배포 제품을 가리키는 빌드 기록, 잠금 파일, 배포본 대조표를 보관하세요. 집계된 부품이 0개면 수집 범위와 생성 설정을 확인하라는 요청을 EVD-01에 하나 더 추가합니다.
 - EVD-02는 공급사의 버전별 지원 종료 공지 등을 확인하라는 요청입니다. 지원이 종료됐다는 판정으로 해석하지 마세요.
 
 ### SHR-01 · SHR-02 · SHR-03
 
 [외부 공유 점검표](before-sharing.md)를 따라 공개 필요성을 검토하세요. 일부 URL과 사용자 홈 경로, IPv4 사설 주소 및 `.local`·`.internal` 호스트, 이메일 패턴을 찾습니다.
 
-- SHR-01은 URL의 `@` 앞에 비밀번호가 있거나 사용자명이 토큰처럼 보일 때(영문과 숫자가 섞여 20자 이상 이어질 때) 차단합니다. `redis://:비밀번호@호스트`처럼 사용자명이 비어 있어도 해당합니다. 일반 사용자명만 있는 URL은 지적하지 않습니다.
-- PURL의 한정자나 버전처럼 퍼센트 인코딩된 값은 한 번 풀어서도 검사합니다. PURL 네임스페이스에 있는 내부 호스트와 사설 IP는 SHR-02로 표시합니다.
-- `?token=` 같은 쿼리 문자열의 토큰과 서명, 이중으로 인코딩한 값, 임의의 필드 이름, 인코딩된 첨부물 속 데이터는 찾지 않습니다. 모든 형태의 비밀을 탐지할 수는 없습니다.
+SHR-01은 아래 형태를 찾으면 차단합니다.
+
+| 형태 | 예 |
+|---|---|
+| URL의 `@` 앞에 있는 비밀번호. 사용자명이 비어 있거나 비밀번호에 `/`·`#`·`?`가 그대로 있어도 해당 | `redis://:비밀번호@호스트`, `postgres://이름:비밀#번호@호스트` |
+| 토큰처럼 보이는 URL 사용자명. 영문과 숫자가 섞여 20자 이상 이어짐 | `https://a1b2c3…@호스트` |
+| Windows 도메인 로그인과 Oracle JDBC 로그인 | `http://DOMAIN\이름:비밀번호@호스트`, `jdbc:oracle:thin:이름/비밀번호@호스트` |
+| 주소나 연결 문자열의 `password`·`passwd`·`pwd` 값. `token`·`sig`·`signature`·`api_key`·`secret`은 숫자가 섞인 16자 이상일 때. `access_token`처럼 앞에 말이 붙어도 해당 | `?user=이름&password=비밀번호`, `?sig=…` |
+| 앞부분이 정해진 토큰과 개인키 머리글 | GitHub·GitLab·npm·PyPI·Docker Hub·Slack 토큰, AWS 액세스 키 ID |
+
+- 일반 사용자명만 있는 URL, 포트 번호, `docker://이름:태그@sha256:…` 같은 이미지 참조, `?password=<password>` 같은 자리표시는 지적하지 않습니다.
+- PURL의 한정자나 버전처럼 퍼센트 인코딩된 값도 풀어서 검사합니다. SHR-01은 주소 안에 다시 인코딩된 주소까지 두 번 풉니다. PURL 네임스페이스에 있는 내부 호스트와 사설 IP는 SHR-02로 표시합니다.
+- 공백·따옴표·`<`·`>`가 그대로 들어간 비밀번호, 1~5자리 숫자 뒤에 `/`·`#`·`?`가 이어져 포트로 보이는 비밀번호, 16자보다 짧은 토큰 값, 임의의 필드 이름, 인코딩된 첨부물 속 데이터는 찾지 않습니다. 모든 형태의 비밀을 탐지할 수는 없습니다.
 
 ## 결과 구조와 집계
 
@@ -139,15 +151,15 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 
 ### 잠금 파일은 언제 제외하나요?
 
-경로의 마지막 파일명이 정확히 `package-lock.json`일 때 아래 표를 적용합니다. 대소문자도 구분합니다. 제품 후보나 외부 부품, 버전·버전 범위·PURL·CPE 필드가 있거나 `externalRefs`에 참조가 있는 항목은 제외하지 않습니다.
+Syft와 Trivy는 패키지를 찾은 파일마다 행을 하나 추가합니다. 잠금 파일뿐 아니라 `requirements.txt`, `pom.xml`, GitHub Actions 워크플로, JAR, Go 실행 파일도 해당합니다. 파일 안의 패키지는 따로 기록하므로 파일 자체를 부품으로 세면 버전이 없다는 이유로 잘못 차단하게 됩니다. 그래서 아래 표에 맞는 파일 항목은 부품 집계에서 뺍니다. 제품 후보나 외부 부품, 버전·버전 범위·PURL·CPE 필드가 있거나 `externalRefs`에 참조가 있는 항목은 제외하지 않습니다.
 
 | 원본에서 관찰한 형태 | 추가로 확인하는 표시 |
 |---|---|
-| Syft · CycloneDX | `type`이 `file` |
-| Trivy · CycloneDX | `type`이 `application`이고 `properties`에 `aquasecurity:trivy:Class`가 `lang-pkgs`, `aquasecurity:trivy:Type`이 `npm` |
-| Trivy · SPDX | `primaryPackagePurpose`가 `APPLICATION`이고 같은 버전의 Trivy가 작성한 `OTHER` 주석에 `Class: lang-pkgs`와 `Type: npm`이 모두 있음 |
+| 해시로만 식별한 파일(Syft 등) · CycloneDX | `type`이 `file`이고 `hashes`에 값이 있음. 공급자·제조사·작성자·라이선스·그룹이 적힌 파일은 납품물일 수 있어 제외하지 않음. 파일명이 정확히 `package-lock.json`이면 해시가 없어도 제외 |
+| Trivy · CycloneDX | `type`이 `application`이고 `properties`에 `aquasecurity:trivy:Class`가 `lang-pkgs`, `aquasecurity:trivy:Type`에 값이 있음 |
+| Trivy · SPDX | `primaryPackagePurpose`가 `APPLICATION`이고 같은 버전의 Trivy가 작성한 `OTHER` 주석에 `Class: lang-pkgs`와 `Type: `으로 시작하는 주석이 모두 있음 |
 
-조건에 맞는 행은 `componentCount`, CMP-01~07, EVD-02에서 빼고 `excludedLockfileCount`에 건수를 표시합니다. 같은 이름의 라이브러리와 잠금 파일 아래에 중첩된 부품은 계속 검사합니다. REL-01과 공개 전 검토는 원본 전체를 대상으로 하며, 보고서의 위치도 원본 순서를 따릅니다. REL-02는 집계된 제품·부품 사이의 의존 관계를 찾으므로 제외한 잠금 파일과의 관계만으로는 충분하지 않습니다.
+조건에 맞는 행은 `componentCount`, CMP-01~07, EVD-02에서 빼고 `excludedLockfileCount`에 건수를 표시합니다. 필드 이름은 잠금 파일만 빼던 0.3.0까지의 보고서와 호환되도록 그대로 두었습니다. 같은 이름의 라이브러리와 파일 아래에 중첩된 부품은 계속 검사합니다. REL-01과 공개 전 검토는 원본 전체를 대상으로 하며, 보고서의 위치도 원본 순서를 따릅니다. REL-02는 집계된 제품·부품 사이의 의존 관계를 찾으므로 제외한 파일과의 관계만으로는 충분하지 않습니다.
 
 [Express 예제 앱의 Syft 원본](../experiments/generators/README.md)에는 70개 행이 있습니다. 이 중 잠금 파일 한 행만 빼면 69개입니다. 앱 자체도 버전이 있는 라이브러리로 기록돼 있어 부품 수에 포함됩니다. npm 의존성만 따로 대조한 실험 결과는 68개입니다.
 

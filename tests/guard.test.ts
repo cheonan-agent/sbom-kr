@@ -107,6 +107,38 @@ test('credentials block without a user name, as a token, and in percent-encoded 
   ]) assert.deepEqual(inspectPrivacy({ url }).map(f => [f.id, f.level]), [['SHR-01', 'block']])
 })
 
+test('credentials block with raw special characters, in connection strings and as bare tokens', () => {
+  const secret = 'PRIVATE_MARKER'
+  const token = 'ghp_' + 'a1B2c3'.repeat(6)
+  const long = 'a1b2c3d4e5f6a7b8c9d0'
+  for (const url of [
+    'http://DOMAIN\\name:' + secret + '@proxy.example.org:8080', 'postgres://name:p#' + secret + '@db.example.org:5432/app',
+    'postgres://name:p/' + secret + '@db.example.org/app', 'mongodb://name:p?' + secret + '@db.example.org/app',
+    'postgres://name:p/' + secret + '@db:5432/app', 'jdbc:oracle:thin:name/' + secret + '@db.example.org:1521:ORCL',
+    'jdbc:oracle:thin:name/' + secret + '@//db.example.org:1521/app', 'jdbc:mysql://db.example.org/app?user=name&password=' + secret,
+    'jdbc:sqlserver://db.example.org;user=name;password=' + secret, 'https://example.org/lib.tgz?access_token=' + token,
+    'https://example.org/lib.zip?sv=2026-01-01&sig=' + long + '%3D', 'https://example.org/lib?X-Amz-Signature=' + long,
+    'pkg:npm/lib@1.0.0?repository_url=https://example.org&vcs_url=git%2Bhttps%3A%2F%2Fname%3A' + secret + '@example.org/lib.git',
+    'pkg:npm/lib@1.0.0?download_url=' + encodeURIComponent('https://example.org/?next=' +
+      encodeURIComponent('https://name:' + secret + '@example.org/')),
+    'GITHUB_TOKEN=' + token, 'pkg:npm/lib@' + token, 'AKIA' + 'A1B2C3D4E5F6G7H8', '-----BEGIN OPENSSH PRIVATE KEY-----',
+    encodeURIComponent('-----BEGIN PRIVATE KEY-----'),
+  ]) assert.deepEqual(inspectPrivacy({ url }).map(f => [f.id, f.level]), [['SHR-01', 'block']], url)
+})
+
+test('ports, image digests, Git references, templates and masked values are not credentials', () => {
+  const digest = 'sha256:' + 'a1'.repeat(32)
+  for (const url of [
+    'https://example.org:8443/@scope/lib', 'https://example.org:443?mirror=@scope', 'http://[::1]:8080/@scope/lib',
+    'git+ssh://example.org:org/lib.git@v1.0.0', 'git+ssh://example.org:org/lib@v1.0.0', 'ssh://git@example.org:org/lib.git',
+    'docker://alpine:3.20@' + digest, 'docker://alpine:latest@' + digest, 'pkg:oci/alpine@' + encodeURIComponent(digest),
+    'jdbc:oracle:thin:@//db.example.org:1521/app', 'jdbc:oracle:thin:${user}/${secret}@db',
+    'https://example.org/?password=<password>', 'https://example.org/?password=%7Bpassword%7D', 'jdbc:sqlserver://db;password=****',
+    'https://example.org/badge.svg?token=ABC123XYZ9', 'https://example.org/?token=YOUR_ACCESS_TOKEN_12', 'npm_config_registry',
+    '-----BEGIN CERTIFICATE-----', '-----BEGIN PUBLIC KEY-----',
+  ]) assert.deepEqual(inspectPrivacy({ url }), [], url)
+})
+
 test('plain user names and Git remotes are not credentials or mailboxes, also when encoded', () => {
   for (const url of [
     'https://name@example.org/lib.git', 'https://name:@example.org/lib.git',

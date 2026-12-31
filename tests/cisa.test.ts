@@ -60,6 +60,33 @@ test('CISA distinguishes the author from the tool and a delivery organization', 
   assert.deepEqual(reason(spdx,'DOC-03'), [])
 })
 
+test('the vendor of a scanner is not evidence of authorship unless someone else is named too', () => {
+  const doc = fixture()
+  const m = doc.metadata
+  m.tools = {components:[{type:'application', name:'syft', version:'1.58.0', author:'anchore'}]}
+  for (const name of ['anchore','Anchore, Inc']) {
+    m.authors = [{name}]
+    assert.deepEqual(reason(doc,'DOC-03'), ['author_review'])
+  }
+  m.tools = {components:[{type:'application', name:'generator', publisher:'Example Foundation',
+    manufacturer:{name:'Example Org'}, authors:[{name:'Example Developer'}]}]}
+  for (const name of ['Example Foundation','example  org','EXAMPLE DEVELOPER']) {
+    m.authors = [{name}]
+    assert.deepEqual(reason(doc,'DOC-03'), ['author_review'])
+  }
+  m.authors = [{name:'anchore'}]
+  assert.deepEqual(reason(doc,'DOC-03'), [])
+  const spdx = fixture('repo.spdx')
+  for (const creators of [['Tool: syft-1.58.0','Organization: Anchore, Inc'], ['Organization: aquasecurity','Tool: trivy-0.77.0']]) {
+    spdx.creationInfo.creators = creators
+    assert.deepEqual(reason(spdx,'DOC-03'), ['author_review'])
+    creators.push('Person: Release manager')
+    assert.deepEqual(reason(spdx,'DOC-03'), [])
+  }
+  spdx.creationInfo.creators = ['Tool: exporter-1.0','Organization: Anchore, Inc']
+  assert.deepEqual(reason(spdx,'DOC-03'), [])
+})
+
 test('CISA checks context notation and never claims signature validity or absence of detached signatures', () => {
   const doc = fixture()
   assert.deepEqual(reason(doc,'DOC-04'), ['not_provided'])

@@ -1,5 +1,15 @@
 # sbom-kr · 실제 파일 검증 기록
 
+## 0.3.1 개발판 · 판정 오류 수정
+
+2026-12-31, Linux x64(WSL2), Node.js 24.16.0, Chrome Headless Shell 161.0.8219.4에서 검증했습니다. [파일별 결과 CSV](../experiments/generators/results/checks-0.3.1.csv) · [바뀐 판정](../CHANGELOG.md)
+
+- `npm test` 86개와 `npm run test:web`이 통과했습니다. 오프라인 웹과 CLI의 개별 보고서 44건과 비교 보고서 12건이 일치했고, 외부 요청과 브라우저 오류는 0건이었습니다.
+- 생성기 원본 10개를 검사한 기존 세 기준 30건은 0.2.0과 버전 번호 외에 차이가 없었습니다. `cisa-2026`에서는 도구 제조사가 작성자로 기록된 4건에 DOC-03이 추가됐습니다.
+- 작은 합성 프로젝트 9개(Python 2개, Java 2개, Go, Rust, .NET, pnpm, Yarn)를 Syft 1.58.0과 Trivy 0.77.0으로 스캔한 SBOM 36개를 0.3.0과 비교했습니다. 기본 점검에서 차단된 파일이 27개에서 4개로 줄었습니다. 남은 4개는 Trivy가 Go 모듈과 Maven 부품 하나씩의 버전을 비워 둔 경우라 차단이 맞습니다. 이 입력은 저장소에 넣지 않았습니다.
+- 무작위 문자열 약 890만 개로 0.3.0과 비교했습니다. 0.3.0이 찾은 SHR-01 중 0.3.1이 찾지 않는 것은 `@` 뒤가 이미지 다이제스트(`sha256:…`)인 경우뿐이었습니다. GitHub 내보내기를 포함한 실제 형식의 SBOM 70개에서 새로 생긴 SHR-01 지적은 없었습니다.
+- 처리 시간이 길어지도록 만든 10 MiB 입력도 2초 안에 끝났습니다.
+
 ## 0.3.0 개발판 · 네 가지 기준 비교
 
 2026-12-31, Windows x64, Node.js 26.15.0, Chrome 159.0.8154.113에서 검증했습니다. [파일별 결과 CSV](../experiments/generators/results/checks-0.3.0.csv) · [재현 방법](../experiments/generators/README.md) · [웹 비교 화면](comparison.png)

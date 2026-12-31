@@ -20,7 +20,7 @@
 <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.83c-1 .4-1 1.5-1 2m0 2.8v.1"/></symbol>
 <symbol id="inbox" viewBox="0 0 24 24"><path d="M4 4h16l2 11v5H2v-5L4 4ZM2 14h6l1 2h6l1-2h6M12 1v10M8 7l4 4 4-4"/></symbol>
 </defs></svg>
-<header><div class="wrap nav"><div class="brand"><svg><use href="#shield"/></svg>sbom-kr <small>v0.3.0</small></div>
+<header><div class="wrap nav"><div class="brand"><svg><use href="#shield"/></svg>sbom-kr <small>v0.3.1</small></div>
 <div class="right"><span class="secure"><svg><use href="#lock"/></svg>로컬 전용</span><button class="quiet" id="about"><svg><use href="#help"/></svg>사용 안내</button></div></div></header>
 <main class="wrap">
 <div class="intro"><div><h1>SBOM 제출 전 점검</h1><p>같은 파일에서 제출 기준별로 달라지는 보완 항목과 외부 공유 전 주의할 내용을 확인하세요.</p></div></div>
@@ -79,7 +79,7 @@
 <dialog id="manual" aria-labelledby="manual-title">
 <form method="dialog"><div class="line"><h2 id="manual-title">사용 안내</h2><button>닫기</button></div></form>
 <h3>어떤 파일을 넣나요?</h3><p>GitHub의 Insights → Dependency graph → Export SBOM에서 받은 SPDX 2.3 JSON이나 CycloneDX 1.6·1.7 JSON을 사용하세요. 납품용·저장소용 예제는 합성 데이터입니다. Express 표본은 2026년 12월 31일 GitHub 화면에서 내보내고 저작권 문구의 연락처 3곳을 대체한 재현용 자료입니다.</p>
-<h3>잠금 파일은 어떻게 처리하나요?</h3><p>파일 또는 Trivy의 npm 묶음으로 식별한 package-lock.json은 부품 수에서 뺍니다. 참조 오류와 민감정보는 계속 검사합니다. CycloneDX 1.7에서 외부 부품에 버전 범위만 있다면 실제 실행 환경의 버전을 별도로 확인하세요.</p>
+<h3>파일 항목은 어떻게 처리하나요?</h3><p>Syft와 Trivy는 잠금 파일, 매니페스트, 실행 파일처럼 패키지를 찾은 파일도 한 행으로 기록합니다. 이런 행은 부품 수에서 뺍니다. 파일 안의 패키지, 참조 오류와 민감정보는 계속 검사합니다. CycloneDX 1.7에서 외부 부품에 버전 범위만 있다면 실제 실행 환경의 버전을 별도로 확인하세요.</p>
 <h3>결과는 어떻게 읽나요?</h3><p>필수 보완은 선택한 정책의 차단 조건입니다. 공개 전 검토는 노출 후보, 기재 검토는 부족하거나 모호한 값입니다. 별도 확인에는 빌드 기록 같은 추가 자료가 필요합니다. 전체 표준 검증이나 취약점 진단은 하지 않습니다.</p>
 <h3>기준별 비교는 어떻게 읽나요?</h3><p>파일 한 개를 네 가지 기준으로 점검합니다. 같은 규칙에 필수 보완과 검토가 함께 있으면 필수 보완으로 한 번만 셉니다. 검토에는 공개 전 검토, 기재 검토, 별도 확인이 포함됩니다. 차이만 보기를 켜면 적용 여부, 조치 수준 또는 지적 건수가 다른 규칙만 보입니다.</p>
 <h3>어떤 기준을 참고했나요?</h3><p>SK텔레콤 공급사 제출 가이드 1~5절과 BomLens 공개 기준, 스카이엑스 2026년 10월 30일 제안요청서 13~14쪽, CISA 2026 SBOM 최소 요소 중 일부를 참고합니다. CISA 기준은 비공식 점검이며 전자서명을 검증하지 않습니다. 공공 NIS 기본항목은 동봉된 문서에서 확인하세요.</p>

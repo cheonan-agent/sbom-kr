@@ -14,7 +14,7 @@
 프로젝트 루트에서 `package.json`의 Node 요구 버전을 확인하고 다음 명령을 실행합니다.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run build
 npm test
 ```
