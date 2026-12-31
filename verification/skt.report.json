@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "1",
+  "engineVersion": "0.1.0",
+  "policyVersion": "0.1.0",
+  "profile": "skt-example",
+  "format": "CycloneDX-1.6",
+  "componentCount": 6,
+  "productCount": 1,
+  "applied": [
+    "CMP-01",
+    "CMP-02",
+    "CMP-03",
+    "CMP-04",
+    "CMP-05",
+    "DOC-01",
+    "DOC-02",
+    "EVD-01",
+    "REL-01",
+    "SHR-01",
+    "SHR-02",
+    "SHR-03"
+  ],
+  "findings": [
+    {
+      "id": "CMP-04",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "supplier",
+      "count": 6,
+      "locations": [
+        "/components/0/supplier",
+        "/components/1/supplier",
+        "/components/2/supplier",
+        "/components/3/supplier",
+        "/components/4/supplier",
+        "/components/5/supplier"
+      ]
+    },
+    {
+      "id": "CMP-05",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "build",
+      "count": 6,
+      "locations": [
+        "/components/0/hashes",
+        "/components/1/hashes",
+        "/components/2/hashes",
+        "/components/3/hashes",
+        "/components/4/hashes",
+        "/components/5/hashes"
+      ]
+    },
+    {
+      "id": "EVD-01",
+      "state": "manual",
+      "level": "warn",
+      "reason": "release_evidence",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        ""
+      ]
+    }
+  ],
+  "exitCode": 0
+}

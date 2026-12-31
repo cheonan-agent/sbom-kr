@@ -1,0 +1,96 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:c32922f0-beff-4f69-ac2e-06333f802a30",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-10-31T08:30:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "example-generator",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "app",
+      "name": "example-app",
+      "version": "1.2.0"
+    },
+    "supplier": {
+      "name": "Example Delivery"
+    },
+    "properties": [
+      {
+        "name": "example:buildDir",
+        "value": "/home/synthetic-user/build/example-app"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "lib-one",
+      "name": "demo-one",
+      "version": "1.0.0",
+      "purl": "pkg:npm/demo-one@1.0.0",
+      "supplier": {
+        "name": "Example Publisher"
+      },
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "lib-two",
+      "name": "demo-two",
+      "version": "1.0.0",
+      "purl": "pkg:npm/demo-two@1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "app",
+      "dependsOn": [
+        "lib-one"
+      ]
+    },
+    {
+      "ref": "lib-one",
+      "dependsOn": [
+        "lib-two"
+      ]
+    },
+    {
+      "ref": "lib-two",
+      "dependsOn": []
+    }
+  ]
+}

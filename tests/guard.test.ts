@@ -1,0 +1,140 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { MAX_BYTES, parseInput } from '../packages/core/src/input.ts'
+import { inspectPrivacy, safeLocation } from '../packages/core/src/privacy.ts'
+import { InputError } from '../packages/core/src/types.ts'
+
+const spdx = { spdxVersion: 'SPDX-2.3', packages: [] }
+const cdx = { bomFormat: 'CycloneDX', specVersion: '1.6' }
+const parse = (doc: unknown) => parseInput(JSON.stringify(doc))
+const rejects = (input: string | Uint8Array, code: string) => {
+  assert.throws(() => parseInput(input), (err: unknown) =>
+    err instanceof InputError && err.code === code && !String(err).includes('PRIVATE_MARKER'))
+}
+
+test('plain UTF-8, BOM and legacy GitHub response yield the same SPDX input', () => {
+  const bytes = new TextEncoder().encode('\ufeff' + JSON.stringify(spdx))
+  const expected = { doc: spdx, format: 'SPDX-2.3' }
+  assert.deepEqual(parseInput(bytes), expected)
+  assert.deepEqual(parse({ sbom: spdx }), expected)
+  assert.deepEqual(parse(spdx), expected)
+  assert.equal(parse(cdx).format, 'CycloneDX-1.6')
+})
+
+test('rejects ambiguous envelopes, polling responses, unsupported versions and formats', () => {
+  rejects(JSON.stringify({ ...cdx, sbom: spdx }), 'WRAPPER')
+  rejects(JSON.stringify({ sbom: { sbom: spdx } }), 'WRAPPER')
+  rejects(JSON.stringify({ sbom_url: 'https://PRIVATE_MARKER.invalid/' }), 'NOT_READY')
+  rejects(JSON.stringify({ ...cdx, ...spdx }), 'FORMAT')
+  rejects('{"foo":"PRIVATE_MARKER"}', 'FORMAT')
+  rejects('{"spdxVersion":"SPDX-3.0"}', 'VERSION')
+  rejects('{"bomFormat":"CycloneDX","specVersion":"1.1"}', 'VERSION')
+})
+
+test('malformed JSON, UTF-8, and escaped duplicate keys do not reveal the input', () => {
+  rejects('{"PRIVATE_MARKER":', 'JSON')
+  rejects('{"x":"\\uZZZZPRIVATE_MARKER"}', 'JSON')
+  rejects('{"\\uZZZZPRIVATE_MARKER":1}', 'JSON')
+  rejects(Uint8Array.of(0xc3, 0x28), 'UTF8')
+  rejects('{"x":{"k":1,"\\u006b":"PRIVATE_MARKER"}}', 'DUPLICATE_KEY')
+  rejects('{"PRIVATE_MARKER":1,"PRIVATE_MARKER":1}', 'DUPLICATE_KEY')
+  assert.doesNotThrow(() => parse({ ...spdx, a: { x: '"key":[{\\' }, b: { x: 2 } }))
+})
+
+test('checks the byte limit even for multibyte strings', () => {
+  assert.doesNotThrow(() => parseInput(JSON.stringify(spdx).padEnd(MAX_BYTES)))
+  rejects('한'.repeat(Math.floor(MAX_BYTES / 3) + 1), 'SIZE')
+  rejects(new Uint8Array(MAX_BYTES + 1), 'SIZE')
+})
+
+test('bounded JSON depth and structural work before decoding the whole object', () => {
+  const nested = (n: number) => '{"spdxVersion":"SPDX-2.3","ext":' + '['.repeat(n) + ']'.repeat(n) + '}'
+  assert.doesNotThrow(() => parseInput(nested(63)))
+  rejects(nested(64), 'DEPTH')
+  rejects('[' + '0,'.repeat(1_000_000) + '0]', 'COMPLEXITY')
+})
+
+test('counts top-level and nested components, including those in the product', () => {
+  const components = Array(9_999).fill({})
+  const doc = { ...cdx, metadata: { component: { components: [{ components }] } } }
+  assert.doesNotThrow(() => parse(doc))
+  rejects(JSON.stringify({ ...doc, components: [{}] }), 'COMPONENTS')
+  rejects(JSON.stringify({ ...spdx, packages: Array(10_001).fill({}) }), 'COMPONENTS')
+})
+
+test('relationship limits cover both edge arrays and relationship objects', () => {
+  const row = { ref: 'r', dependsOn: Array(50_000).fill('a') }
+  assert.doesNotThrow(() => parse({ ...cdx, dependencies: [row] }))
+  rejects(JSON.stringify({ ...cdx, dependencies: [{ ...row, provides: ['b'] }] }), 'RELATIONS')
+  rejects(JSON.stringify({ ...spdx, relationships: Array(50_001).fill({}) }), 'RELATIONS')
+})
+
+test('wrong container types fail closed, incomplete objects can still be evaluated', () => {
+  for (const value of [
+    { ...spdx, packages: [null] }, { ...spdx, relationships: {} },
+    { ...spdx, creationInfo: { creators: [null] } }, { ...cdx, metadata: { component: [] } },
+    { ...cdx, components: [{ components: [{ components: null }] }] },
+    { ...cdx, services: [{ services: ['x'] }] }, { ...cdx, dependencies: [{ dependsOn: 'all' }] },
+  ]) rejects(JSON.stringify(value), 'STRUCTURE')
+  assert.doesNotThrow(() => parse({ ...cdx, components: [{}] }))
+})
+
+test('embedded credentials block while internal hosts warn, without a password/email double hit', () => {
+  const flags = inspectPrivacy({ components: [{ description: 'see https://test:PRIVATE_MARKER@pkg.internal:8999/a' }] })
+  assert.deepEqual(flags.map(f => [f.id, f.level, f.location]), [
+    ['SHR-01', 'block', '/components/0/description'], ['SHR-02', 'warn', '/components/0/description'],
+  ])
+  assert(!JSON.stringify(flags).includes('PRIVATE_MARKER'))
+  const triple = inspectPrivacy({ description: 'https://name:pwd@office.local/ and person+test@example.org' })
+  assert.deepEqual(triple.map(f => f.id).sort(), ['SHR-01', 'SHR-02', 'SHR-03'])
+  const url = inspectPrivacy({ url: 'https://user:password@192.168.0.1/dir' })
+  assert.deepEqual(url.map(f => f.id).sort(), ['SHR-01', 'SHR-02'])
+  assert.equal(inspectPrivacy({ purl: 'pkg:npm/foo@next.release?url=https://example.local/' })[0]?.id, 'SHR-02')
+})
+
+test('home paths, RFC1918 addresses and local hostnames are classified once per rule per string', () => {
+  const paths = ['C:\\Users\\example\\Desktop', 'D:/Users/example/dev', '/home/example/dir', 'file:///Users/me/sample']
+  const hosts = ['10.0.0.1', '172.16.0.1', '172.31.0.1:99', '192.168.0.1', 'example.LOCAL', 'https://pkg.internal']
+  for (const path of paths) assert.equal(inspectPrivacy({ name: path })[0]?.reason, 'home_path')
+  for (const host of hosts) assert.equal(inspectPrivacy({ name: host })[0]?.reason, 'private_host')
+  assert.equal(inspectPrivacy({ description: hosts.join(' ') + ' /home/user' }).length, 1)
+  assert.equal(inspectPrivacy({ description: 'a@example.org b@example.org' }).length, 1)
+})
+
+test('does not promote package versions, local-like public domains, or public URLs to warnings', () => {
+  const doc = {
+    version: '10.3.4.5', versionInfo: '192.168.1.3',
+    references: ['pkg:npm/foo@10.0.0.1', 'pkg:npm/%40scope/library@1.2.3',
+      'pkg:npm/foo@next.release', 'git@github.com:org/project',
+      'https://example.org/users/jane', 'http://service.internal.example.org/',
+      'https://sites.localhost.net', 'git+ssh://git@example.org/project',
+      '1.2.3', '172.32.0.1', '10.999.1.1', '192.168.0', '8.8.8.8'],
+  }
+  assert.deepEqual(inspectPrivacy(doc), [])
+})
+
+test('arbitrary keys, numeric object keys and values are never emitted in report paths', () => {
+  const flags = inspectPrivacy({
+    metadata: { PRIVATE_MARKER: [{ email: 'PRIVATE_MARKER@example.org' }], '123': '/home/PRIVATE_MARKER' },
+    ['other/email']: 'PRIVATE_MARKER@sample.org',
+    properties: [{ value: 'PRIVATE_MARKER@sample.org' }],
+  })
+  assert.deepEqual(flags.map(f => f.location).sort(), ['', '/metadata', '/metadata', '/properties/0/value'])
+  assert(!JSON.stringify(flags).includes('PRIVATE_MARKER'))
+  assert.equal(safeLocation('/components/0/PRIVATE_MARKER/url'), '/components/0')
+  assert.equal(safeLocation('/metadata/../../name'), '/metadata')
+  assert.equal(safeLocation('untrusted'), '')
+})
+
+test('SPDX copyright contacts are reviewable at their exact field without printing the address', () => {
+  const flags = inspectPrivacy({ packages: [{ copyrightText: 'Copyright demo-person@example.com' }] })
+  assert.equal(flags.length, 1)
+  assert.equal(flags[0]?.level, 'warn')
+  assert.equal(safeLocation(flags[0]!.location), '/packages/0/copyrightText')
+  assert(!JSON.stringify(flags).includes('demo-person'))
+})
+
+test('bounds alert volume and processes long single strings without leaking them', () => {
+  assert.throws(() => inspectPrivacy({ data: Array(50_001).fill('a@example.org') }), InputError)
+  assert.deepEqual(inspectPrivacy({ description: 'x'.repeat(250_000) + '@1.2.3' }), [])
+})

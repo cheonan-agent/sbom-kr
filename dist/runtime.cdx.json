@@ -1,0 +1,70 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-31T05:02:56.485Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "sbom-kr",
+      "name": "sbom-kr",
+      "version": "0.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "sbom-kr lockfile inventory",
+          "version": "0.1.0"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/packageurl-js@2.0.1",
+      "name": "packageurl-js",
+      "version": "2.0.1",
+      "purl": "pkg:npm/packageurl-js@2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/packageurl-js/-/packageurl-js-2.0.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3798b15e3cd3cb8403407d10f58163a8859deb31faf77e838e99769bd40d1660efe45ba6f2af018e4a4070734ccce144d08c10ac584959ec7700dea44b4392c2"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "sbom-kr",
+      "dependsOn": [
+        "pkg:npm/packageurl-js@2.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:npm/packageurl-js@2.0.1",
+      "dependsOn": []
+    }
+  ]
+}

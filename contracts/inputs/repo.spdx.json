@@ -1,0 +1,51 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "dataLicense": "CC0-1.0",
+  "name": "example/sbom-demo",
+  "documentNamespace": "https://example.org/spdx/1adf2e7a-5e05-4d46-af39-3d7da0961037",
+  "creationInfo": {
+    "created": "2026-10-31T08:30:00Z",
+    "creators": [
+      "Tool: example-exporter-1.0.0"
+    ]
+  },
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Repository",
+      "name": "example/sbom-demo",
+      "versionInfo": "main",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-Library",
+      "name": "demo-one",
+      "versionInfo": "1.0.0",
+      "filesAnalyzed": false,
+      "downloadLocation": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "licenseConcluded": "NOASSERTION",
+      "supplier": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/demo-one@1.0.0"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Repository"
+    },
+    {
+      "spdxElementId": "SPDXRef-Repository",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Library"
+    }
+  ]
+}

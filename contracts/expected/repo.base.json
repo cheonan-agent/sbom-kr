@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "1",
+  "engineVersion": "0.1.0",
+  "policyVersion": "0.1.0",
+  "profile": "base",
+  "format": "SPDX-2.3",
+  "componentCount": 1,
+  "productCount": 1,
+  "applied": [
+    "CMP-01",
+    "CMP-02",
+    "CMP-03",
+    "CMP-04",
+    "CMP-05",
+    "DOC-01",
+    "DOC-02",
+    "EVD-01",
+    "REL-01",
+    "SHR-01",
+    "SHR-02",
+    "SHR-03"
+  ],
+  "findings": [
+    {
+      "id": "CMP-04",
+      "state": "unknown",
+      "level": "warn",
+      "reason": "no_assertion",
+      "owner": "supplier",
+      "count": 1,
+      "locations": [
+        "/packages/1/supplier"
+      ]
+    },
+    {
+      "id": "CMP-05",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "build",
+      "count": 1,
+      "locations": [
+        "/packages/1/checksums"
+      ]
+    },
+    {
+      "id": "DOC-01",
+      "state": "unknown",
+      "level": "warn",
+      "reason": "branch_ref",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        "/packages/0/versionInfo"
+      ]
+    },
+    {
+      "id": "EVD-01",
+      "state": "manual",
+      "level": "warn",
+      "reason": "release_evidence",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        ""
+      ]
+    }
+  ],
+  "exitCode": 0
+}

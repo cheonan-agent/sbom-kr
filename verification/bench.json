@@ -1,0 +1,50 @@
+{
+  "environment": {
+    "os": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "node": "v26.15.0",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "logicalCpus": 8,
+    "ramBytes": 34149294080
+  },
+  "workload": {
+    "engineVersion": "0.1.0",
+    "policyVersion": "0.1.0",
+    "profile": "base",
+    "synthetic": true,
+    "format": "CycloneDX-1.6",
+    "componentCount": 5000,
+    "missingSuppliers": 100,
+    "inputBytes": 3091398
+  },
+  "warmups": 3,
+  "iterations": 20,
+  "percentileMethod": "nearest-rank",
+  "p50Ms": 63.406,
+  "p95Ms": 80.743,
+  "targetMs": 3000,
+  "meetsTarget": true,
+  "samplesMs": [
+    69.378,
+    82.591,
+    74.627,
+    63.406,
+    62.299,
+    57.505,
+    64.641,
+    61.62,
+    58.576,
+    61.175,
+    57.338,
+    62.97,
+    80.743,
+    63.868,
+    63.594,
+    68.141,
+    74.264,
+    65.094,
+    60.114,
+    60.966
+  ]
+}

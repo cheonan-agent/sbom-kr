@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1",
+  "engineVersion": "0.1.0",
+  "policyVersion": "0.1.0",
+  "profile": "skai-2026",
+  "format": "CycloneDX-1.6",
+  "componentCount": 2,
+  "productCount": 1,
+  "applied": [
+    "CMP-01",
+    "CMP-02",
+    "CMP-03",
+    "CMP-04",
+    "CMP-05",
+    "DOC-01",
+    "DOC-02",
+    "EVD-01",
+    "EVD-02",
+    "REL-01",
+    "SHR-01",
+    "SHR-02",
+    "SHR-03"
+  ],
+  "findings": [
+    {
+      "id": "CMP-04",
+      "state": "missing",
+      "level": "block",
+      "reason": "not_provided",
+      "owner": "supplier",
+      "count": 1,
+      "locations": [
+        "/components/1/supplier"
+      ]
+    },
+    {
+      "id": "EVD-01",
+      "state": "manual",
+      "level": "warn",
+      "reason": "release_evidence",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        ""
+      ]
+    },
+    {
+      "id": "EVD-02",
+      "state": "manual",
+      "level": "warn",
+      "reason": "eol_evidence",
+      "owner": "supplier",
+      "count": 2,
+      "locations": [
+        "/components/0",
+        "/components/1"
+      ]
+    },
+    {
+      "id": "SHR-02",
+      "state": "flagged",
+      "level": "warn",
+      "reason": "home_path",
+      "owner": "security",
+      "count": 1,
+      "locations": [
+        "/metadata/properties/0/value"
+      ]
+    }
+  ],
+  "exitCode": 1
+}

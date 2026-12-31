@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sbom-kr v0.1 · 공유용 결과 계약 초안",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "engineVersion",
+    "profile",
+    "policyVersion",
+    "format",
+    "componentCount",
+    "productCount",
+    "applied",
+    "findings",
+    "exitCode"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1"
+    },
+    "engineVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "profile": {
+      "enum": [
+        "base",
+        "skt-example",
+        "skai-2026"
+      ]
+    },
+    "policyVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "format": {
+      "enum": [
+        "SPDX-2.3",
+        "CycloneDX-1.6"
+      ]
+    },
+    "componentCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "productCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "applied": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "minItems": 1,
+      "maxItems": 13,
+      "uniqueItems": true
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "exitCode": {
+      "enum": [
+        0,
+        1
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "enum": [
+        "CMP-01",
+        "CMP-02",
+        "CMP-03",
+        "CMP-04",
+        "CMP-05",
+        "DOC-01",
+        "DOC-02",
+        "EVD-01",
+        "EVD-02",
+        "REL-01",
+        "SHR-01",
+        "SHR-02",
+        "SHR-03"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state",
+        "level",
+        "reason",
+        "owner",
+        "count",
+        "locations"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "state": {
+          "enum": [
+            "missing",
+            "invalid",
+            "unknown",
+            "manual",
+            "flagged"
+          ]
+        },
+        "level": {
+          "enum": [
+            "warn",
+            "block"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "not_provided",
+            "no_assertion",
+            "explicit_none",
+            "branch_ref",
+            "field_uncertain",
+            "malformed",
+            "purl_exception",
+            "id_collision",
+            "unresolved_local_ref",
+            "release_evidence",
+            "eol_evidence",
+            "embedded_credential",
+            "private_host",
+            "home_path",
+            "email"
+          ]
+        },
+        "owner": {
+          "enum": [
+            "release",
+            "build",
+            "supplier",
+            "security",
+            "legal"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:/(?:[0-9]+|packages|components|component|metadata|properties|value|name|versionInfo|version|checksums|hashes|purl|supplier|licenses|licenseDeclared|licenseConcluded|externalRefs|relationships|dependencies|creationInfo|timestamp|created|tools|creators|documentDescribes|SPDXID|bom-ref|ref|dependsOn|externalReferences|url|email|authors|description|downloadLocation|referenceLocator|type|files|services|copyrightText))*$"
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "findings": {
+            "contains": {
+              "properties": {
+                "level": {
+                  "const": "block"
+                }
+              },
+              "required": [
+                "level"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exitCode": {
+            "const": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "exitCode": {
+            "const": 0
+          }
+        }
+      }
+    }
+  ]
+}

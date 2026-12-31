@@ -1,0 +1,31 @@
+name: 규칙 오류 또는 문서 정정
+description: 공개 자료와 합성 예제로만 재현할 수 있는 문제를 알려 주세요.
+title: "[검토] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        고객사 원본, 보고서, 로그, 캡처, 비밀정보, 사내 링크를 올리지 마세요.
+        보안 취약점은 공개 이슈를 만들지 말고 SECURITY.md의 비공개 절차를 이용하세요.
+  - type: input
+    id: context
+    attributes:
+      label: 도구 버전 · 형식 · 정책 · 규칙 ID 또는 문서명
+      placeholder: "0.1.0 · CycloneDX 1.6 · skt-example · CMP-04"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 합성 예제에서 바꾼 항목과 기대한 결과
+      description: 저장소의 예제 파일명과 한두 줄의 변경 설명 또는 공개 문서의 절 번호를 적어 주세요.
+      placeholder: "supplier.cdx.json의 두 번째 부품에 가상 공급자를 추가했습니다. CMP-04가 사라질 것으로 예상했지만 경고가 남았습니다."
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: 공유 범위 확인
+      options:
+        - label: 실제 회사·개인 자료와 파일 첨부 없이 공개 가능한 내용만 작성했습니다.
+          required: true

@@ -1,0 +1,54 @@
+# sbom-kr 0.1.0 · 실제 파일 검증 기록
+
+**검사일 2026-12-31** · Windows x64, Node.js 26.15.0, Chrome 159.0.8154.113
+
+[실행 안내](../README.md) · [웹 화면](review.png) · [GitHub UI 입력 결과](express-ui.report.json) · [보완 요청서 예시](express-ui.request.md)
+
+## GitHub에서 두 번 내보내기
+
+[Express 공개 저장소의 의존성 그래프](https://github.com/expressjs/express/network/dependencies)에서 **Export SBOM → Download SBOM**으로 파일을 받았다. 별도의 [비동기 REST 내보내기](https://docs.github.com/en/rest/dependency-graph/sboms)에서도 생성 완료 후 JSON을 내려받았다. 두 파일 모두 래퍼 없는 SPDX 2.3 문서로, 예제 응답을 복사한 자료가 아니다.
+
+| 구분 | 문서 생성 시각(UTC) | 바이트 | SHA-256 |
+|---|---|---:|---|
+| UI | 04:53:28 | 29,652 | `6499d81db90da4e4327fe81fec9c426d9351dcb45597b0d5c671702f8d02bf63` |
+| REST | 04:51:06 | 29,652 | `ab933232065518f9dcac50e04d679558f4a79b7c55c5bc90505d4018b4d18465` |
+
+검사 중 별도로 확인한 [master의 커밋](https://github.com/expressjs/express/commit/2b40687138943154feb41dbf378b3c795db54c72)은 `2b40687138943154feb41dbf378b3c795db54c72`였다. 두 문서의 제품 버전은 `master`이며 특정 커밋이나 배포 파일과의 일치가 이 사실만으로 입증되지는 않는다.
+
+두 파일은 생성 시각, 문서 네임스페이스와 배열 순서가 다르다. 순서를 제외한 패키지 58개와 관계 58개의 집합은 같았다. 제품 1개를 빼면 부품은 57개다. 결과 위치는 각 원본을 기준으로 계산하므로 파일 간에 포인터가 다를 수 있다. [API 입력의 결과](express-api.report.json)와 비교할 수 있다.
+
+### 기본 정책 실측 결과
+
+| 항목 | 결과 | 해석 |
+|---|---|---|
+| 패키지 식별자 | 57/57 기재 | PURL 관련 지적 0건 |
+| 라이선스 정보 | 48/57 기재 | 미기재 9건. 라이선스가 없다는 의미는 아니다 |
+| 부품별 공급자 | 0/57 기재 | 미기재 57건 |
+| 부품 해시 | 0/57 기재 | 미기재 57건 |
+| 이메일 후보 | 3개 위치 | 모두 저작권 문구에 있었다. 자동 삭제하지 않고 고지 의무를 검토한다 |
+| 제품 버전 | 브랜치명 | 납품 버전 확인 필요 |
+| 배포본 대조 | 수동 확인 | 설치·배포 증빙으로 확인할 사항 |
+
+[기본](express-ui.report.json)과 [SKT 참고](express-ui.skt-example.json)의 종료 코드는 0이었다. [특정 의료기기 입찰 사례](express-ui.skai-2026.json)에 가상 적용하면 라이선스와 개별 공급자 2개 규칙이 차단으로 바뀌어 종료 코드 1이었다. 지원 종료 증빙은 수동 검토 57건이 추가된다. 실제 입찰에 사용된 자료가 아니며 Express 프로젝트의 보안 수준이나 규정 위반을 의미하지 않는다.
+
+[SKT의 공개 CycloneDX 1.6 샘플](https://sktelecom.github.io/samples/sbom-example-cyclonedx16.json)도 별도 확인했다. 라이브러리 6개, 개별 공급자와 해시 각각 6건 미기재, 제품 수준 공급자 있음, `skt-example` 종료 0이었다. [검사 결과](skt.report.json)
+
+## 재현 방법
+
+실제 원본 2개는 공개 배포 묶음에서 제외했다. [재현 표본](../fixtures/express.redacted.spdx.json)은 UI 원본에서 이메일이 있는 `copyrightText` 3곳만 가상 연락처가 든 문구로 대체한 뒤 JSON을 재직렬화했다. SBOM의 `dataLicense`는 CC0-1.0이다. 이 표본은 의존성의 고지 의무를 이행할 용도로 사용하면 안 된다. UI 원본과 재현본의 기본 검사 보고서가 동일함을 확인했다.
+
+```sh
+node dist/cli.mjs check fixtures/express.redacted.spdx.json --json
+node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile skai-2026
+```
+
+- 첫 명령은 [실제 UI 기본 결과](express-ui.report.json)와 같은 데이터가 나온다. 두 번째 명령은 종료 코드 1을 반환한다.
+- 개발 환경에서는 `npm test`로 정제 표본을 포함한 **39개**를 실행한다. 당시 UI·API 원본 경로를 각각 `SBOM_KR_UI`와 `SBOM_KR_API`에 지정한 시험에서는 정제 표본 시험 한 건을 원본 시험 세 건으로 교체해 **41개**를 모두 통과했다. 두 수를 합산하지 않는다. 고정된 회귀 시험이므로 이후 변경된 HEAD에는 동일한 개수가 보장되지 않는다.
+- `npm run test:web`은 외부 접속을 차단한 브라우저에서 파일 선택, 끌어놓기, 필터, 수신자별 요청서 다운로드, 오류 처리와 초기화를 검사한다. 추가 CycloneDX 표본은 `SBOM_KR_CDX`로 지정할 수 있다. [브라우저 시험 결과](browser.json)에서 UI·API 원본, 정제 표본, SKT 예제 4개에 3개 기준을 각각 적용한 12쌍 모두 CLI와 같았다. 6개 화면 너비의 가로 넘침을 점검했다. 관찰한 외부 HTTP 요청은 0건이다.
+- 표본 구조를 별도 점검할 때는 [SPDX 2.3.1 패키지의 JSON Schema](https://github.com/spdx/spdx-spec/blob/v2.3.1/schemas/spdx-schema.json)와 [CycloneDX 1.6 스키마](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json)를 로컬에서 사용했다. 원본 2개, 정제본, 합성 SPDX, SKT 예제, 합성 CycloneDX, 도구 자체 런타임 목록의 구조를 Ajv로 확인했다. 외부 형식 검사 옵션은 끈 상태였다. 앱 자체는 전체 규격 검증기가 아니다.
+- [성능 원자료](bench.json)는 3,091,398바이트, 부품 5천 개의 합성 CycloneDX를 사용했다. 워밍업 3회 후 20회 측정한 파싱부터 보고서 JSON 직렬화까지 p50은 63.41 ms, p95는 80.74 ms였다. 파일 읽기와 화면 표시를 제외했으며 다른 환경에서의 보장치가 아니다.
+- 별도의 새 로컬 폴더에 소스를 복사해 캐시만 이용한 `npm ci --offline --ignore-scripts --no-audit --no-fund`, `npm test`와 `npm run test:web`을 통과했다. 같은 빌드 시각(`SOURCE_DATE_EPOCH=1798693376.485`)에서 배포 체크섬이 일치했다.
+
+## 검증하지 않은 범위
+
+실제 납품 심사, 기업 담당자 인터뷰·5인 사용성 시험, Linux 실행, 사내 관리형 브라우저와 폐쇄망 현장 시험은 하지 않았다. Windows·Linux CI 정의는 제공하지만 원격 실행은 하지 않았다. [현장 시험 절차](../docs/pilot.md)를 별도 제공한다.

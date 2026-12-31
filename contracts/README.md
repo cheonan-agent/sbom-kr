@@ -1,0 +1,30 @@
+# 데이터 계약과 인수 예제
+
+[제품 안내](../README.md) · [규칙 목록](../docs/rules.md) · [GitHub 실측](../verification/README.md)
+
+입력 2개는 이 프로젝트를 위해 작성한 합성 예제다. 실제 GitHub 다운로드 파일이나 특정 공급사 제출본이 아니다. 해시는 형식 확인용 임의 값이다. 기대값은 판정 엔진 구현 전에 합의할 테스트 기준이다.
+
+| 입력 | 기준 | 기대 보고서 | 확인할 판단 |
+|---|---|---|---|
+| [repo.spdx.json](inputs/repo.spdx.json) | base | [repo.base.json](expected/repo.base.json) | 제품 1개, 부품 1개. main은 버전 확인 필요. 개별 공급자의 NOASSERTION은 미확인. 종료 0 |
+| [supplier.cdx.json](inputs/supplier.cdx.json) | skt-example | [supplier.skt-example.json](expected/supplier.skt-example.json) | 공급자 1/2개 기재. 누락은 권장 보완. 홈 경로 검토. 종료 0 |
+| [같은 파일](inputs/supplier.cdx.json) | skai-2026 | [supplier.skai-2026.json](expected/supplier.skai-2026.json) 및 [문구](expected/request.ko.md) | 공급자 1건 차단, 2개 부품의 EOL 별도 확인. 종료 1 |
+
+## 구현 계약
+
+[보고서 JSON Schema](report.schema.json)는 공유 가능한 필드를 제한한다. 정해진 출력에 없는 필드는 금지한다. 엔진 버전과 기준 버전은 목표 버전 예시다. 실제 배포 버전 변경 시 스냅샷도 검토한다.
+
+- `applied`는 해당 기준에서 실행한 규칙 ID를 오름차순으로 기록한다. 비적용 규칙은 목록에 없다. `findings`는 조치가 필요한 것만 포함한다. 수행이 끝나지 않은 검사는 이 구조로 내보내지 않는다.
+- 문서 안의 지적은 동일한 `id / state / level / reason / owner` 기준으로 집계한다. `count`는 해당 사례의 객체 수이며 영향을 받은 고유 부품 총수와 다를 수 있다. 중복 객체를 두 번 세지 않는다. `locations`는 정렬하고 중복을 제거한 대표 위치 최대 10개다. 목록을 잘라도 `count`를 유지한다.
+- 위치의 빈 문자열은 문서 전체다. 과거 API의 `sbom` 래퍼는 벗긴 뒤 위치를 매긴다. 자유 입력 키는 허용된 가장 가까운 부모 위치로 줄인다. 기본 출력은 원문을 노출하지 않는다. `reason`은 고정 메시지 사전의 키다. 원문 값이 포함된 문자열을 만들지 않는다.
+- `owner`는 release(릴리스), build(빌드), supplier(공급사), legal(라이선스), security(보안)의 제안 담당이다. 이메일 주소와 개인 담당자는 넣지 않는다. 수신자가 다른 문구를 나눠 보여 준다.
+- 스키마로 검증한 뒤 의미도 시험한다. 모든 지적 ID가 `applied`에 있는지, 프로필에 따른 필수 규칙 집합이 정확한지, 모든 위치가 입력 또는 허용된 보완 위치에 해당하는지 확인한다. 위치는 문자열 오름차순으로 정렬한다. 차단이 한 건이라도 있으면 종료 1이다.
+- 이 파일의 출력 검증은 원본 SPDX·CycloneDX에 대한 공식 규격 검증과 구별한다. 릴리스에서는 고정된 원본 스키마를 별도로 검증하고 외부 참조를 실행 중 내려받지 않는다.
+
+## 회귀 시험 5가지
+
+1. SPDX를 `{"sbom": 원래객체}`로 감싸도 보고서는 동일해야 한다.
+2. `supplier.cdx.json`의 두 번째 부품에 공급자를 추가하면 두 프로필 모두 CMP-04가 사라지고 해당 입찰 예시는 종료 0이 된다. EVD-01, EVD-02와 SHR-02는 남아야 한다.
+3. 제품 공급자만 변경해도 부품 공급자 집계와 보고서가 바뀌지 않아야 한다.
+4. 입력의 홈 경로에 들어가는 가상 사용자명을 바꾸어도 결과·로그에 두 사용자명이 모두 없어야 한다.
+5. 차단 항목이 있는 JSON에서 `exitCode`를 0으로 고치거나 임의의 `rawValue` 키를 추가하면 스키마 검증에 실패해야 한다.

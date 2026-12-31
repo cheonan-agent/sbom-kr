@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1",
+  "engineVersion": "0.1.0",
+  "policyVersion": "0.1.0",
+  "profile": "base",
+  "format": "SPDX-2.3",
+  "componentCount": 57,
+  "productCount": 1,
+  "applied": [
+    "CMP-01",
+    "CMP-02",
+    "CMP-03",
+    "CMP-04",
+    "CMP-05",
+    "DOC-01",
+    "DOC-02",
+    "EVD-01",
+    "REL-01",
+    "SHR-01",
+    "SHR-02",
+    "SHR-03"
+  ],
+  "findings": [
+    {
+      "id": "CMP-03",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "legal",
+      "count": 9,
+      "locations": [
+        "/packages/48/licenseDeclared",
+        "/packages/49/licenseDeclared",
+        "/packages/50/licenseDeclared",
+        "/packages/51/licenseDeclared",
+        "/packages/52/licenseDeclared",
+        "/packages/53/licenseDeclared",
+        "/packages/54/licenseDeclared",
+        "/packages/55/licenseDeclared",
+        "/packages/56/licenseDeclared"
+      ]
+    },
+    {
+      "id": "CMP-04",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "supplier",
+      "count": 57,
+      "locations": [
+        "/packages/0/supplier",
+        "/packages/1/supplier",
+        "/packages/10/supplier",
+        "/packages/11/supplier",
+        "/packages/12/supplier",
+        "/packages/13/supplier",
+        "/packages/14/supplier",
+        "/packages/15/supplier",
+        "/packages/16/supplier",
+        "/packages/17/supplier"
+      ]
+    },
+    {
+      "id": "CMP-05",
+      "state": "missing",
+      "level": "warn",
+      "reason": "not_provided",
+      "owner": "build",
+      "count": 57,
+      "locations": [
+        "/packages/0/checksums",
+        "/packages/1/checksums",
+        "/packages/10/checksums",
+        "/packages/11/checksums",
+        "/packages/12/checksums",
+        "/packages/13/checksums",
+        "/packages/14/checksums",
+        "/packages/15/checksums",
+        "/packages/16/checksums",
+        "/packages/17/checksums"
+      ]
+    },
+    {
+      "id": "DOC-01",
+      "state": "unknown",
+      "level": "warn",
+      "reason": "branch_ref",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        "/packages/57/versionInfo"
+      ]
+    },
+    {
+      "id": "EVD-01",
+      "state": "manual",
+      "level": "warn",
+      "reason": "release_evidence",
+      "owner": "release",
+      "count": 1,
+      "locations": [
+        ""
+      ]
+    },
+    {
+      "id": "SHR-03",
+      "state": "flagged",
+      "level": "warn",
+      "reason": "email",
+      "owner": "security",
+      "count": 3,
+      "locations": [
+        "/packages/20/copyrightText",
+        "/packages/30/copyrightText",
+        "/packages/42/copyrightText"
+      ]
+    }
+  ],
+  "exitCode": 0
+}
