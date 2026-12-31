@@ -80,4 +80,6 @@ node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile skai-2026
 
 ## 검증하지 않은 범위
 
-실제 납품 심사, 기업 담당자 인터뷰·5인 사용성 시험, Linux 실행, 사내 관리형 브라우저와 폐쇄망 현장 시험은 하지 않았다. Windows·Linux CI 정의는 제공하지만 원격 실행은 하지 않았다. [현장 시험 절차](../docs/pilot.md)를 별도 제공한다.
+실제 납품 심사, 기업 담당자 인터뷰·5인 사용성 시험, 사내 관리형 브라우저와 폐쇄망 현장 시험은 하지 않았다. 실제 컨테이너 이미지를 스캔한 SBOM도 시험하지 않았다. [현장 시험 절차](../docs/pilot.md)를 별도 제공한다.
+
+Windows와 Linux에서는 푸시와 PR마다 [GitHub Actions](https://github.com/cheonan-agent/sbom-kr/actions/workflows/test.yml)가 테스트, 오프라인 브라우저 검사와 CLI 패키지의 오프라인 설치를 실행한다.
