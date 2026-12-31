@@ -12,7 +12,9 @@
 | GitHub에서 JSON을 내려받고 대상 릴리스를 확인합니다 | [지난달 납품본에도 이 SBOM을 써도 될까요?](github-export.md) |
 | SKT 참고 기준과 특정 의료기기 입찰 조건을 비교합니다 | [회사 이름을 모든 공급자 칸에 써도 될까요?](component-supplier.md) |
 | NIS-SBOM 기본항목에 대응하는 원본 필드를 찾습니다 | [SPDX와 CycloneDX의 20개 항목 대응표](nis-2024.md) |
+| CISA 2026 최소 요소에 대응하는 원본 필드와 현재 검사 범위를 봅니다 | [SPDX와 CycloneDX의 17개 필드 대응표](cisa-2026.md) |
 | 요청서의 규칙 ID나 CI 결과를 해석합니다 | [13개 규칙과 종료 코드](rules.md) |
+| 규칙과 대응표가 어느 문서의 몇 쪽을 근거로 했는지 확인합니다 | [근거 문서 목록](sources.md) |
 | 최종 전달할 파일에 사내 정보가 있는지 검토합니다 | [외부 공유 점검표](before-sharing.md) |
 | 발견된 취약점과 남은 한계를 확인합니다 | [보안 감사 기록](../verification/security-audit.md) |
 | 우리 조직에서 도구를 시험합니다 | [원본을 수집하지 않는 시험 절차](pilot.md) |
