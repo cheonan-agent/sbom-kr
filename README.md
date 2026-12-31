@@ -1,25 +1,36 @@
 # sbom-kr
 
-**고객사에 SBOM을 보내기 전, 빠진 정보와 외부에 공개될 수 있는 값을 내 PC에서 확인하세요.**
+**GitHub에서 받은 SBOM을 고객사에 그대로 보내도 될까요?**
 
-[**웹에서 바로 검사하기**](https://cheonan-agent.github.io/sbom-kr/) · [오프라인 실행 파일과 소스 받기](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip)
+Express의 [GitHub 내보내기 표본](verification/README.md)을 열어 보니 의존성 57개 중 9개는 라이선스 정보가, 57개 모두는 부품별 공급자 정보가 비어 있었습니다. 제출처마다 무엇을 보완해야 하는지 달라서 한 파일을 여러 기준으로 비교할 수 있게 만들었습니다.
 
-[English](README.en.md) · [실제 GitHub 검사 기록](verification/README.md) · [13개 검사 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md) · [보안 안내](SECURITY.md)
+[**설치 없이 검사하기**](https://cheonan-agent.github.io/sbom-kr/) · [오프라인 ZIP 받기](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) · [English](README.en.md)
 
-## 30초 체험
+> **0.1.0 사용자께** · 이전 버전은 일부 URL에 포함된 인증정보를 놓쳤습니다. 외부에 보내기 전에 **0.1.1**로 다시 검사하세요. 쿼리 문자열의 토큰 등은 직접 확인해야 합니다. [수정 내용과 한계](verification/security-audit.md) · [사내 자료 사용 안내](SECURITY.md)
 
-1. [웹 검사기](https://cheonan-agent.github.io/sbom-kr/)를 Chrome 또는 Edge에서 엽니다. 로그인과 설치가 필요 없습니다. 오프라인에서는 ZIP을 풀고 **`dist/sbom-kr.html`**을 여세요.
-2. **GitHub 실측 표본 · Express**를 누릅니다. 57개 부품의 공개 전 검토 항목과 원본 JSON에서 확인할 위치가 표시됩니다.
-3. 기준을 **의료기기 입찰 예시**로 바꿔 보세요. 공급자와 라이선스 누락이 필수 보완으로 바뀝니다. **보완 요청서 → 공급사**에서 전달할 문구를 검토할 수 있습니다.
-4. 내 파일을 선택하거나 끌어다 놓고 **JSON**으로 결과를 저장하세요. 기존 파일을 바꾸지 않습니다. 사용을 마치면 **초기화**를 누르세요.
+## 30초 만에 두 기준 비교하기
+
+1. [웹 검사기](https://cheonan-agent.github.io/sbom-kr/)에서 **GitHub 실측 표본 · Express**를 누르세요. 회원가입이나 회사 파일이 필요 없습니다.
+2. **기본 점검**에서 **의료기기 입찰 예시**로 바꾸면 필수 보완이 **0개 규칙에서 2개**로 바뀝니다. 라이선스 9건과 공급자 57건이 두 규칙에 해당합니다.
+3. **보완 요청서 → 공급사**에서 원본 값 없이 확인을 요청할 문구와 JSON 위치를 확인하세요.
+
+저장소 또는 ZIP의 최상위 폴더에서도 같은 표본을 검사할 수 있습니다. 아래 명령은 기본 점검을 실행합니다.
+
+```sh
+node dist/cli.mjs check fixtures/express.redacted.spdx.json
+```
+
+[내 저장소에서 SBOM 받기](docs/github-export.md) · [공급자 칸은 어떻게 채울까?](docs/component-supplier.md) · [13개 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md)
 
 ![Express 공개 저장소의 GitHub 내보내기 파일 검사 결과](verification/review.png)
 
-**0.1.1 미리보기** · 입력은 SPDX 2.3 JSON과 CycloneDX 1.6 JSON입니다. 구형 `sbom` 래퍼도 읽습니다. 웹 버전은 GitHub Pages에서 화면을 불러오고, 선택한 파일은 브라우저 안에서만 검사합니다. 사내 자료에는 [보안 안내](SECURITY.md)를 먼저 확인하세요. 예제 2개는 합성 자료이며 Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [검사용 파일](fixtures/express.redacted.spdx.json)입니다.
+**내 파일 검사** · SPDX 2.3 JSON과 CycloneDX 1.6 JSON을 끌어다 놓으세요. 구형 GitHub `sbom` 래퍼도 지원합니다. GitHub Pages에서 앱을 불러온 뒤 선택한 파일은 브라우저 안에서 처리합니다. 오프라인에서는 ZIP의 `dist/sbom-kr.html`을 Chrome이나 Edge로 열면 됩니다.
+
+Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [재현용 파일](fixtures/express.redacted.spdx.json)입니다. 미기재는 파일에 정보가 없다는 뜻입니다. 라이선스 유무와 정확한 공급자는 원본 근거를 대조하세요. 다른 예제 두 개는 합성 자료입니다.
 
 ## CLI로 검사하기
 
-배포 묶음의 최상위 폴더에서 Node.js 22.22.2 이상(24.x는 24.14.1 이상)을 사용합니다. 미리 빌드한 `dist/cli.mjs`는 패키지를 추가로 설치하지 않고 실행할 수 있습니다.
+지원하는 Node.js 버전은 22.x 중 22.22.2 이상, 24.x 중 24.14.1 이상, 또는 25.8.2 이상입니다. 미리 빌드한 `dist/cli.mjs`는 패키지를 추가로 설치하지 않고 실행할 수 있습니다.
 
 ```sh
 node dist/cli.mjs demo
