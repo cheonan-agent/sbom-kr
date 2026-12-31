@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, isAbsolute, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { generatorFixtures } from './generator-fixtures.mjs'
+
+const prefix = process.argv[2] || ''
+assert(isAbsolute(prefix), 'Expected an absolute npm install --prefix directory')
+const packageName = '@cheonan-agent/sbom-kr'
+const version = '0.3.0'
+const root = fileURLToPath(new URL('../', import.meta.url))
+const dist = join(root, 'dist')
+const dir = join(prefix, 'node_modules', packageName)
+const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+assert(pkg.name === packageName && pkg.version === version && pkg.bin?.['sbom-kr'] === 'cli.mjs', 'Wrong package or bin')
+const hash = filename => createHash('sha256').update(readFileSync(filename)).digest('hex')
+const sums = readFileSync(join(dist, 'SHA256SUMS'), 'utf8').trim().split(/\r?\n/)
+for (const name of ['cli.mjs', 'LICENSE', 'THIRD-PARTY-NOTICES.txt']) {
+  const sum = hash(join(dir, name))
+  assert(sums.includes(sum+'  '+name) && sum === hash(join(dist,name)), 'Installed package file mismatch')
+}
+
+const windows = process.platform === 'win32'
+const cmd = windows ? 'node_modules\\.bin\\sbom-kr.cmd' : './node_modules/.bin/sbom-kr'
+function execute(installed, args) {
+  // Only fixed commands, pinned profile names and local generated file names reach cmd.exe.
+  assert(args.every(arg => /^[A-Za-z0-9.\\/_-]+$/.test(arg)), 'Invalid test argument')
+  const [exe, ...argv] = !installed ? [process.execPath, join(dist,'cli.mjs'), ...args] :
+    windows ? [process.env.ComSpec || 'cmd.exe', '/d', '/c', cmd, ...args] : [cmd, ...args]
+  const result = spawnSync(exe, argv, {cwd: prefix, timeout:15000, encoding:'utf8', windowsHide:true})
+  assert(!result.error && Number.isInteger(result.status), 'CLI did not finish normally')
+  return result
+}
+function check(args, code) {
+  const actual = execute(true, args)
+  const expected = execute(false, args)
+  assert(actual.status === code && expected.status === code, 'Unexpected CLI exit')
+  assert(actual.stdout === expected.stdout && actual.stderr === expected.stderr, 'CLI output mismatch')
+  if (code === 2) {
+    assert(actual.stdout === '' && actual.stderr.includes('[JSON]') && !actual.stderr.includes('PRIVATE_MARKER'))
+    return
+  }
+  assert(actual.stderr === '', 'Unexpected diagnostic')
+  if (args[0] === '--version') {
+    assert(actual.stdout.trim() === version, 'Version mismatch')
+    return
+  }
+  let report
+  try {report = JSON.parse(actual.stdout)} catch {throw Error('Bad CLI JSON')}
+  assert(report.engineVersion === version && report.policyVersion === version && report.exitCode === code)
+  return report
+}
+check(['--version'], 0)
+check(['demo','--json'], 0)
+
+const temp = mkdtempSync(join(prefix,'check030-'))
+const file = join(basename(temp),'input.json')
+const path = join(prefix,file)
+function withInput(bytes, run) {
+  writeFileSync(path, bytes, {flag:'wx'})
+  try {
+    run()
+    assert(readFileSync(path).equals(bytes), 'Input bytes changed')
+  } finally {
+    unlinkSync(path)
+  }
+}
+const counts = {base:[0,0], 'skt-example':[0,0], 'skai-2026':[0,0], 'cisa-2026':[0,0]}
+const profiles = Object.keys(counts)
+const inputs = generatorFixtures()
+assert.equal(inputs.length,10)
+function roundtrip(args, code, name, json, md, expected, pattern) {
+  const out = join(basename(temp),name)
+  const directory = join(prefix,out)
+  const run = execute(true,[...args,'--out',out,'--json'])
+  assert.equal(run.status,code)
+  assert.equal(run.stderr,'')
+  const jsonPath = join(directory,json)
+  const mdPath = join(directory,md)
+  assert.deepEqual(readdirSync(directory).sort(),[json,md].sort())
+  const savedJson = readFileSync(jsonPath,'utf8')
+  const savedMd = readFileSync(mdPath,'utf8')
+  assert.equal(run.stdout,savedJson)
+  assert.deepEqual(JSON.parse(savedJson),expected)
+  assert.match(savedMd,pattern)
+  assert.doesNotMatch(savedMd+savedJson,/example-app|demo-one|demo-two|synthetic-user|PRIVATE_MARKER/)
+  const repeated = execute(true,[...args,'--out',out,'--json'])
+  assert.equal(repeated.status,2)
+  assert.match(repeated.stderr,/\[OUT\]/)
+  assert.equal(readFileSync(jsonPath,'utf8'),savedJson)
+  assert.equal(readFileSync(mdPath,'utf8'),savedMd)
+  unlinkSync(jsonPath)
+  unlinkSync(mdPath)
+  rmdirSync(directory)
+}
+const cisa = check(['demo','--profile','cisa-2026','--json'],0)
+assert.deepEqual(cisa,JSON.parse(readFileSync(join(root,'contracts','expected','supplier.cisa-2026.json'),'utf8')))
+assert.equal(cisa.applied.length,17)
+assert.equal(cisa.findings.filter(f=>f.id==='CMP-06').reduce((n,f)=>n+f.count,0),3)
+assert(cisa.findings.some(f=>f.id==='DOC-06' && f.reason==='signature_evidence'))
+const demo = check(['demo','--compare','--json'],1)
+assert.deepEqual(demo.reports.map(r=>r.profile),profiles)
+assert.deepEqual(demo.reports.map(r=>r.exitCode),[0,0,1,0])
+assert.deepEqual(demo.reports[3],cisa)
+const readable = execute(true,['demo','--compare'])
+assert.equal(readable.status,1)
+assert.match(readable.stdout,/CMP-04 부품별 공급자.*검토 1건.*차단 1건.*미적용/)
+assert.match(readable.stdout,/CMP-06 부품 생산자.*미적용.*검토 3건/)
+const cisaText = execute(true,['demo','--profile','cisa-2026'])
+assert.equal(cisaText.status,0)
+assert.match(cisaText.stdout,/CISA 2026/)
+withInput(readFileSync(join(root,'contracts','inputs','supplier.cdx.json')),()=>{
+  assert.deepEqual(check(['check',file,'--compare','--json'],1),demo)
+  roundtrip(['check',file,'--profile','cisa-2026'],0,'cisa','report.json','request.md',cisa,/CISA 2026/)
+  roundtrip(['compare',file],1,'compare','comparison.json','comparison.md',demo,/CMP-04 부품별 공급자.*검토 1건.*차단 1건.*미적용/)
+})
+const fixed = JSON.parse(readFileSync(join(root,'contracts','inputs','supplier.cdx.json'),'utf8'))
+fixed.components[1].supplier = {name:'PRIVATE_MARKER'}
+withInput(Buffer.from(JSON.stringify(fixed)),()=>{
+  const result = check(['compare',file,'--json'],0)
+  assert.deepEqual(result.reports.map(r=>r.exitCode),[0,0,0,0])
+  assert(!JSON.stringify(result).includes('PRIVATE_MARKER'))
+})
+for(const {name,bytes} of inputs) {
+  const [app, tool, kind] = name.split('.')
+  const lock = tool==='syft' || tool==='trivy'
+  const n = (app==='express-app' ? 68 : 37) + Number(tool==='syft')
+  const format = kind==='spdx' ? 'SPDX-2.3' : tool==='trivy' ? 'CycloneDX-1.7' : 'CycloneDX-1.6'
+  withInput(bytes,()=>{
+    const reports = profiles.map(profile=>{
+      const code = Number((profile==='skt-example' && lock) || (profile==='skai-2026' && kind!=='spdx'))
+      const r = check(['check',file,'--profile',profile,'--json'],code)
+      assert(r.profile===profile && r.format===format && r.componentCount===n)
+      assert.equal(r.excludedLockfileCount,lock?1:undefined)
+      if(profile==='cisa-2026') {
+        assert(r.findings.some(f=>f.id==='DOC-06' && f.reason==='signature_evidence'))
+        assert(r.findings.some(f=>f.id==='CMP-06' && f.level==='warn'))
+      }
+      counts[profile][code]++
+      return r
+    })
+    assert.deepEqual(check(['compare',file,'--json'],1).reports,reports)
+  })
+}
+assert.deepEqual(counts,{base:[10,0], 'skt-example':[4,6], 'skai-2026':[2,8], 'cisa-2026':[10,0]})
+withInput(readFileSync(join(root,'fixtures','express.redacted.spdx.json')),()=>{
+  const reports = profiles.map(profile=>{
+    const r = check(['check',file,'--profile',profile,'--json'],Number(profile==='skai-2026'))
+    assert(r.profile===profile && r.format==='SPDX-2.3' && r.componentCount===57)
+    return r
+  })
+  assert.deepEqual(check(['compare',file,'--json'],1).reports,reports)
+})
+withInput(Buffer.from('{"PRIVATE_MARKER":'),()=>{
+  check(['check',file,'--profile','cisa-2026','--json'],2)
+  check(['compare',file,'--json'],2)
+})
+rmdirSync(temp)
+console.log(JSON.stringify({packageName,version,bin:cmd,cliSha256:hash(join(dir,'cli.mjs')),filesVerified:3,
+  cisaGolden:true,applied:cisa.applied.length,demoExits:demo.reports.map(r=>r.exitCode),markdownAndJson:true,overwriteRefused:true,
+  originals:inputs.length,profileExits:counts,generatorPairs:40,generatorComparisons:10,expressPairs:4,
+  expressComparisons:1,comparisonExitCodes:[0,1,2],malformedExit:2}))
