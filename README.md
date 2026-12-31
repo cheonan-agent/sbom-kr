@@ -63,6 +63,17 @@ npm run bench
 - `apps/cli`와 `apps/web`이 동일한 `packages/core` 엔진과 `packages/reports` 출력기를 씁니다. 브라우저판은 내장 워커에서 파일을 읽습니다. [보고서 계약](contracts/README.md)과 [실행 결과](verification/README.md)를 확인하세요.
 - `dist/runtime.cdx.json`은 잠금 파일에 기록된 런타임 패키지와 npm 배포 파일의 해시를 포함합니다. 개발 도구와 사용자의 Node.js·브라우저는 제외됩니다. `dist/SHA256SUMS`는 해당 빌드의 배포 파일 체크섬입니다. 빌드 시각을 재현하려면 `SOURCE_DATE_EPOCH`를 같은 Unix 초로 지정하세요.
 
+## CLI 배포 · GitHub Packages
+
+`npm run pack:cli`는 빌드된 `dist/cli.mjs`, 라이선스와 제3자 고지를 별도 `package.json`과 함께 `dist/sbom-kr-cli.tgz`로 묶습니다. 로컬에서는 게시하지 않습니다. 루트 패키지는 `private: true`를 유지합니다.
+
+[GitHub Actions](.github/workflows/test.yml)는 Windows와 Linux에서 패키지를 오프라인으로 설치하고 `sbom-kr --version`과 `sbom-kr demo`를 확인합니다. 두 환경의 검사를 모두 통과한 릴리스에서는 Linux에서 검증한 압축 파일을 그대로 GitHub Packages에 `@cheonan-agent/sbom-kr`로 게시합니다.
+
+- 이 워크플로가 있는 커밋에 새 정식 릴리스 태그를 푸시해야 합니다. 태그는 `v`와 루트 `package.json`의 버전을 합친 값이어야 합니다. 예를 들어 버전이 `0.1.1`이면 `v0.1.1`입니다.
+- 일반 브랜치 푸시, PR, 수동 실행, 기존 태그 변경·삭제로는 게시되지 않습니다. 게시 작업만 `packages: write` 권한을 사용합니다.
+
+게시 후에는 [GitHub Packages 인증](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages)을 마치고 `@cheonan-agent` 스코프를 `https://npm.pkg.github.com`에 연결한 뒤 `npm install -g @cheonan-agent/sbom-kr`로 설치할 수 있습니다.
+
 ## 자료와 기여
 
 [실무 가이드](docs/README.md) · [원본 없이 기업 시험하기](docs/pilot.md) · [기여 방법](CONTRIBUTING.md) · [변경 이력](CHANGELOG.md)

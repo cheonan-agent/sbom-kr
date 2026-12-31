@@ -10,6 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
+    "pack:cli": "node scripts/pack-cli.mjs",
     "test": "npm run typecheck && npm run build && node --test tests/*.test.ts",
     "test:web": "node scripts/browser.mjs",
     "bench": "node scripts/bench.mjs"
