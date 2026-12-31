@@ -4,6 +4,8 @@ Review an SBOM before sending it to a customer. Find missing fields, review poss
 
 [Korean](README.md) · [Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md)
 
+[Syft, Trivy, cdxgen and BomLens compared](experiments/generators/README.md) · One npm app yielded 70, 69, 68 and 68 component rows. All four inventories included the same 68 dependencies. See the [measured data](experiments/generators/results/summary.csv), [original outputs](experiments/generators/npm-inventories.zip) and [comparison script](experiments/generators/compare.mjs).
+
 > If you used 0.1.0, **check your files again with 0.1.1**. Some URLs containing credentials were missed. Review query tokens and other [detection limits](verification/security-audit.md) manually.
 
 Try **GitHub 실측 표본 · Express** and switch from the default to the medical procurement example. The same 57 dependencies trigger two blocking rules in the latter profile. Nine entries lack license information and all 57 lack a supplier. These results describe one export and two example policies.

@@ -1,0 +1,11 @@
+file,spec,exitCode,reason,sha256
+sbom-kr.syft.cdx.json,1.6,1,CMP-01 /components/38/version,1766d658646c7ff2b7b60404db26d8196dd09ac23da2a1fe47dbeb824058a3d0
+sbom-kr.trivy.cdx.json,1.7,2,VERSION,b17bb8fef5022616b48abdcc24198b526962cd042c8fd15e6b913062ca1dd358
+sbom-kr.cdxgen.cdx.json,1.6,0,,9e2dc54511e404114ae985289355a90d85562ab71fc5605a9a5875650738bdb2
+sbom-kr.bomlens.cdx.json,1.6,0,,1a5cc6f26a38ed32dd5f2c13845523bb183b2edf30ae486b996533d9cb5fb16d
+sbom-kr.trivy.spdx.json,SPDX-2.3,1,CMP-01 /packages/0/versionInfo,e4d0bc716d9a6370c97b2f67b9ec1f5d0e248a8b81a2271f8f6fb927a2bf6549
+express-app.syft.cdx.json,1.6,1,CMP-01 /components/69/version,e21144e55a13f90d8b34572343552ea6b8b9dd3d2832c17c5bffa6b18232112d
+express-app.trivy.cdx.json,1.7,2,VERSION,291145b8c507feb9593828eae8f22e9ad1ff23f48a6b4bd839830a5a014a81b9
+express-app.cdxgen.cdx.json,1.6,0,,792f604d0931d98f666c658f5219efda333b8ef9e8896cf6aa4ab84aebbf1763
+express-app.bomlens.cdx.json,1.6,0,,985af64dcc6dd2f10c339a545b1004b08e1fb6dc6144a1c86f2ebec9992179dc
+express-app.trivy.spdx.json,SPDX-2.3,1,CMP-01 /packages/0/versionInfo,d0ff7a0aef16bcbcd52656017807662be11262cd35f30792bff695e010da52c2

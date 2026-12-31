@@ -1,0 +1,9 @@
+name,tool,spec,raw,excluded,locked,matched,unexpected,dev,optional,license,supplier,sha512,matchedSHA512,lockedEdges,matchedEdges,extraEdges
+sbom-kr,syft,1.6,39,lockfile+root,37,37,0,36,26,37,0,0,0,31,5,0
+sbom-kr,trivy,1.7,38,lockfile,37,37,0,36,26,37,0,0,0,31,31,0
+sbom-kr,cdxgen,1.6,37,,37,37,0,36,26,37,0,37,37,31,31,0
+sbom-kr,bomlens,1.6,37,,37,37,0,36,26,37,0,37,37,31,31,0
+express-app,syft,1.6,70,lockfile+root,68,68,0,0,0,68,0,0,0,127,127,0
+express-app,trivy,1.7,69,lockfile,68,68,0,0,0,68,0,0,0,127,127,0
+express-app,cdxgen,1.6,68,,68,68,0,0,0,68,0,68,68,127,127,0
+express-app,bomlens,1.6,68,,68,68,0,0,0,68,0,68,68,127,127,0

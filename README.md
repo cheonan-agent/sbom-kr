@@ -2,9 +2,11 @@
 
 **GitHub에서 받은 SBOM을 고객사에 그대로 보내도 될까요?**
 
-Express의 [GitHub 내보내기 표본](verification/README.md)을 열어 보니 의존성 57개 중 9개는 라이선스 정보가, 57개 모두는 부품별 공급자 정보가 비어 있었습니다. 제출처마다 무엇을 보완해야 하는지 달라서 한 파일을 여러 기준으로 비교할 수 있게 만들었습니다.
+Express의 [GitHub 내보내기 표본](verification/README.md)에는 의존성 57개 중 9개의 라이선스 정보가 빠져 있었습니다. 부품별 공급자는 한 곳도 적혀 있지 않았습니다. 어떤 정보를 보완해야 하는지 제출처마다 달라서 같은 파일을 여러 기준으로 비교하는 도구를 만들었습니다.
 
 [**설치 없이 검사하기**](https://cheonan-agent.github.io/sbom-kr/) · [오프라인 ZIP 받기](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) · [English](README.en.md)
+
+**[Syft · Trivy · cdxgen · BomLens 비교 실험](experiments/generators/README.md)** · 같은 npm 예제에서 나온 70개, 69개, 68개, 68개를 대조해 보니 네 도구 모두 같은 의존성 68개를 담았습니다. 원본 10개와 집계 코드를 공개합니다.
 
 > **0.1.0 사용자께** · 이전 버전은 일부 URL에 포함된 인증정보를 놓쳤습니다. 외부에 보내기 전에 **0.1.1**로 다시 검사하세요. 쿼리 문자열의 토큰 등은 직접 확인해야 합니다. [수정 내용과 한계](verification/security-audit.md) · [사내 자료 사용 안내](SECURITY.md)
 

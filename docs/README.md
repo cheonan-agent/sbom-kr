@@ -6,6 +6,7 @@
 
 | 지금 하는 일 | 읽을 문서 |
 |---|---|
+| 같은 npm 잠금 파일에서 생성한 SBOM의 부품 수, 해시, 의존성 관계를 대조합니다 | [Syft·Trivy·cdxgen·BomLens 비교 실험](../experiments/generators/README.md) |
 | GitHub 원본과 같은 판정을 재현합니다 | [Express SBOM 검증 기록](../verification/README.md) |
 | GitHub에서 JSON을 내려받고 대상 릴리스를 확인합니다 | [지난달 납품본에도 이 SBOM을 써도 될까요?](github-export.md) |
 | SKT 참고 기준과 특정 의료기기 입찰 조건을 비교합니다 | [회사 이름을 모든 공급자 칸에 써도 될까요?](component-supplier.md) |
