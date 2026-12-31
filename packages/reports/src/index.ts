@@ -28,6 +28,7 @@ const actions:Record<RuleId,string> = {
   'SHR-03':'연락처 공개 범위와 저작권 고지 의무를 함께 확인하세요. 저작권 문구는 일괄 삭제하지 마세요.'
 }
 export const reasons:Record<Reason,string> = {
+  external_version_range:'외부 부품의 버전 범위',
   not_provided:'미기재', no_assertion:'판단 유보',explicit_none:'없음으로 명시',branch_ref:'브랜치 값 확인',field_uncertain:'추가 확인',
   malformed:'형식 오류',purl_exception:'예외 여부 확인',id_collision:'ID 중복',unresolved_local_ref:'참조 대상 없음',release_evidence:'빌드 근거 필요',
   eol_evidence:'지원 자료 필요',embedded_credential:'사용자 정보 포함',private_host:'내부 주소',home_path:'사용자 홈 경로',email:'공개 범위 검토'
@@ -41,6 +42,7 @@ export function category(f:Finding):Category {
   return 'quality'
 }
 export function action(f:Finding):string {
+  if(f.reason==='external_version_range') return '실행 환경에서 제공하는 부품의 실제 버전이 지정된 범위에 드는지 확인해 주세요.'
   if(f.reason==='purl_exception') return '자체 개발 부품 등 PURL 예외인지 확인하고 해당 근거를 남겨 주세요.'
   if(f.reason==='branch_ref') return '브랜치명이 기록되어 있습니다. 납품한 릴리스 태그 또는 빌드 번호를 확인해 주세요.'
   return actions[f.id]
@@ -56,10 +58,14 @@ export function positions(f:Finding):string {
   return f.locations.map(s=>s||'문서 전체').join(', ')+(f.locations.length<f.count?' (대표 위치)':'')
 }
 export const disclaimer='비공식 참고용 · 선택 항목만 검사하며 납품 승인, 취약점 유무, 배포본 일치를 보증하지 않습니다.'
+function lockfileNote(count:number):string {
+  return '잠금 파일 '+count+'개를 부품 집계에서 제외했습니다. 참조 관계와 공개 전 검토에는 포함했습니다.'
+}
 export function summary(r:Report):string {
   const rows=['sbom-kr '+r.engineVersion+'  /  '+profileNames[r.profile]+'  /  '+r.format,
     '제품 후보 '+r.productCount+'개 · 부품 '+r.componentCount+'개 · 적용 규칙 '+r.applied.length+'개',
     r.exitCode?'보완 필요 (종료 1)':'차단 항목 없음 (종료 0)']
+  if(r.excludedLockfileCount) rows.push(lockfileNote(r.excludedLockfileCount))
   for(const f of r.findings){
     rows.push('','['+categoryNames[category(f)]+'] '+f.id+' '+titles[f.id]+' · '+reasons[f.reason]+' '+f.count+'건',
       '  '+positions(f),'  '+owners[f.owner]+' — '+action(f))
@@ -69,6 +75,7 @@ export function summary(r:Report):string {
 }
 export function requestMarkdown(r:Report,only?:Owner):string {
   const lines=['# SBOM 보완 요청 초안','',profileNames[r.profile]+' · '+r.format+' · 기준 버전 '+r.policyVersion,'',disclaimer,'']
+  if(r.excludedLockfileCount) lines.push(lockfileNote(r.excludedLockfileCount),'')
   if(!r.componentCount) lines.push('부품이 집계되지 않았습니다. 수집 범위를 확인해 주세요.','')
   for(const who of Object.keys(owners) as Owner[]){
     if(only&&who!==only) continue

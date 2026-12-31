@@ -20,7 +20,7 @@ node dist/cli.mjs check downloaded.json --profile base --out review-01
 
 `review-01/report.json`에서 판정과 대표 위치를, `review-01/request.md`에서 보완 요청 문구를 확인합니다. 종료 코드 1은 차단 항목이 발견된 경우이므로 두 파일을 확인하세요. 코드 2는 검사 또는 저장 과정에 오류가 생긴 경우입니다.
 
-0.1.0은 SPDX 2.3 JSON 및 CycloneDX 1.6 JSON을 대상으로 합니다. [GitHub API 문서](https://docs.github.com/en/rest/dependency-graph/sboms)에 등장하는 구형 `sbom` 래퍼와 일반 SPDX JSON을 구분합니다. `sbom_url`만 들어 있는 비동기 응답은 검사할 파일이 아닙니다. GitHub에서 생성된 실제 JSON을 내려받으세요.
+sbom-kr 0.2.0은 SPDX 2.3 및 CycloneDX 1.6·1.7 JSON을 지원합니다. [GitHub API 문서](https://docs.github.com/en/rest/dependency-graph/sboms)에 등장하는 구형 `sbom` 래퍼와 일반 SPDX JSON을 구분합니다. `sbom_url`만 들어 있는 비동기 응답을 받았다면 생성이 끝난 뒤 실제 JSON을 내려받으세요.
 
 ## 3. 결과 해석 연습
 
@@ -42,4 +42,4 @@ node dist/cli.mjs check contracts/inputs/repo.spdx.json --json
 
 [문서 목록](README.md) · [검사 기준과 종료 코드](rules.md) · [외부 공유 점검표](before-sharing.md)
 
-검토일 2026-12-31 · sbom-kr 0.1.0
+검토일 2026-12-31 · sbom-kr 0.2.0

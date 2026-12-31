@@ -5,6 +5,7 @@ export type Inventory = {
   products: Entry[]
   components: Entry[]
   relations: Flag[]
+  excludedLockfileCount: number
 }
 
 export function object(value: unknown): value is Doc {
@@ -13,6 +14,40 @@ export function object(value: unknown): value is Doc {
 
 function entries(values: Doc[] = [], parent: string): Entry[] {
   return values.map((data, index) => ({ data, path: parent + '/' + index }))
+}
+
+// Match the file records and npm grouping nodes seen in the pinned fixtures.
+// A filename alone is never enough to exempt an application or a library.
+function npmLockfile(data: Doc, spdx: boolean): boolean {
+  if (typeof data.name !== 'string' || !/(?:^|[\\/])package-lock\.json$/.test(data.name)) return false
+  if (['version', 'versionInfo', 'versionRange', 'purl', 'cpe'].some(k => Object.hasOwn(data, k))) return false
+  if (data.isExternal !== undefined && data.isExternal !== false) return false
+  if (data.externalRefs !== undefined && (!Array.isArray(data.externalRefs) || data.externalRefs.length)) return false
+  if (spdx) {
+    if (data.primaryPackagePurpose !== 'APPLICATION' || !Array.isArray(data.annotations)) return false
+    const classes = new Set<string>()
+    const types = new Set<string>()
+    for (const a of data.annotations) {
+      if (!object(a) || a.annotationType !== 'OTHER' || typeof a.annotator !== 'string' ||
+          !/^Tool: trivy-\d+\.\d+\.\d+$/.test(a.annotator)) continue
+      if (a.comment === 'Class: lang-pkgs') classes.add(a.annotator)
+      if (a.comment === 'Type: npm') types.add(a.annotator)
+    }
+    return [...classes].some(tool => types.has(tool))
+  }
+  if (data.type === 'file') return true
+  if (data.type !== 'application' || !Array.isArray(data.properties)) return false
+  const has = (key: string, value: string) => data.properties.some((p: unknown) =>
+    object(p) && p.name === 'aquasecurity:trivy:' + key && p.value === value)
+  return has('Class', 'lang-pkgs') && has('Type', 'npm')
+}
+
+// Filter after reference validation and traversal. Retain original pointers,
+// children and all described packages when a document has several roots.
+function inventory(products: Entry[], candidates: Entry[], relations: Flag[], spdx: boolean): Inventory {
+  const roots = new Set(products)
+  const components = candidates.filter(entry => roots.has(entry) || !npmLockfile(entry.data, spdx))
+  return { products, components, relations, excludedLockfileCount: candidates.length - components.length }
 }
 
 // Only structural paths leave the engine. IDs themselves can contain private URLs.
@@ -79,7 +114,7 @@ export function spdxInventory(doc: Doc): Inventory {
     typeof data.SPDXID === 'string' && data.SPDXID.trim() && described.has(data.SPDXID))
   // Multiple described packages do not identify a unique root.
   const components = products.length === 1 ? packages.filter(item => item !== products[0]) : packages
-  return { products, components, relations: refs.flags }
+  return inventory(products, components, refs.flags, true)
 }
 
 export function cdxInventory(doc: Doc): Inventory {
@@ -97,25 +132,21 @@ export function cdxInventory(doc: Doc): Inventory {
     refs.define(data['bom-ref'], path + '/bom-ref', true)
   }
   // Services and tool components can be dependency targets, not shipped libraries.
-  function indexServices(values: Doc[] = [], parent: string) {
-    for (const [index, service] of values.entries()) {
+  function indexTree(values: Doc[] = [], parent: string, key = 'services') {
+    for (const [index, item] of values.entries()) {
       const path = parent + '/' + index
-      refs.define(service['bom-ref'], path + '/bom-ref', true)
-      indexServices(service.services, path + '/services')
+      refs.define(item['bom-ref'], path + '/bom-ref', true)
+      indexTree(item[key], path + '/' + key, key)
     }
   }
-  indexServices(doc.services, '/services')
+  indexTree(doc.services, '/services')
   const tools = doc.metadata?.tools
   if (object(tools)) {
-    for (const key of ['components', 'services']) {
-      if (!Array.isArray(tools[key])) continue
-      for (const { data, path } of entries(tools[key], '/metadata/tools/' + key)) {
-        if (object(data)) refs.define(data['bom-ref'], path + '/bom-ref', true)
-      }
-    }
+    indexTree(tools.components, '/metadata/tools/components', 'components')
+    indexTree(tools.services, '/metadata/tools/services')
   }
   for (const { data, path } of entries(doc.dependencies, '/dependencies')) {
     refs.check([data.ref, ...(data.dependsOn ?? []), ...(data.provides ?? [])], path, /^urn:cdx:/i)
   }
-  return { products, components, relations: refs.flags }
+  return inventory(products, components, refs.flags, false)
 }

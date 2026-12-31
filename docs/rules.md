@@ -1,8 +1,10 @@
 # sbom-kr 검사 기준과 종료 코드
 
-**0.1.1 · 검토일 2026-12-31 · 비공식 참고용**
+**0.2.0 · 검토일 2026-12-31 · 비공식 참고용**
 
 이 문서에서 ‘차단’은 해당 정책에서 CLI가 종료 코드 1을 반환한다는 뜻입니다. 납품처가 내리는 승인·반려 결과는 별도로 확인하세요. 13개 규칙을 정의하며 선택한 정책에 따라 12개 또는 13개가 적용됩니다.
+
+입력은 SPDX 2.3과 CycloneDX 1.6·[1.7](https://cyclonedx.org/docs/1.7/json/) JSON입니다. 아래 규칙에 필요한 필드를 검사합니다. 전체 표준 스키마 적합성 검증은 별도로 진행하세요.
 
 ## 어떤 정책을 고를까요?
 
@@ -41,12 +43,18 @@
 ### DOC-01 · DOC-02
 
 - 제품 버전이 `main` 또는 `HEAD`처럼 브랜치를 가리키면 출시 버전을 확인하세요. SPDX의 문서 이름만으로 제출 대상 제품을 확정할 수 없습니다. [GitHub 사례](github-export.md)를 참고하세요.
-- `creationInfo.creators`에서 생성 도구의 이름과 버전을 확인할 수 없으면 생성 기록을 확인합니다. 사람이 작성한 정보와 자동 생성 도구 이름은 역할이 다릅니다.
+- 생성 도구의 이름과 버전은 SPDX의 `creationInfo.creators`, CycloneDX의 `metadata.tools`에서 찾습니다. CycloneDX에서 도구를 `components`나 `services`로 기록한 경우 두 목록을 모두 확인합니다.
 
 ### CMP-01 · CMP-02 · CMP-03
 
 - 이름과 버전이 빠졌다면 잠금 파일과 빌드 명세를 대조하세요. PURL은 실제 생태계의 타입·네임스페이스·이름·버전과 일치하는지 검토하세요.
 - SPDX의 `NOASSERTION`은 판단 유보, 허용된 필드의 `NONE`은 없음의 명시입니다. 정보를 확정할 수 없는 상태와 미기재를 구분합니다. 라이선스 식별 정보가 있어도 이용 범위·고지 의무는 별도 검토 대상입니다.
+
+#### 외부 부품의 버전 범위
+
+- [CycloneDX 1.7의 외부 부품](https://cyclonedx.org/docs/1.7/json/#components_items_versionRange)에 `isExternal: true`가 있고 `version` 없이 `versionRange`만 기재된 경우가 있습니다. 이름이 있고 범위가 `vers:npm/>=2.0.0|<5.0.0` 같은 기본 형식에 맞으면 CMP-01을 수동 확인으로 남깁니다. 실제 운영 환경에서 사용한 버전을 대조하세요. 범위의 유효성을 생태계별로 검증하지는 않습니다.
+- 1.7 부품에 `version`과 `versionRange`를 함께 기재하거나 범위 형식이 잘못되면 차단합니다. 일반 부품 또는 1.6 문서에서 정확한 버전을 생략하고 범위만 기록해도 차단합니다.
+- 최상위 제품(`metadata.component`)을 외부 부품으로 표시한 경우 DOC-01의 오류로 처리합니다.
 
 ### CMP-04 · CMP-05
 
@@ -73,6 +81,20 @@
 - `applied`는 적용한 규칙 ID, `findings`는 조치 대상 목록입니다. `missing`은 미기재, `invalid`는 명확한 오류, `unknown`은 미확인, `manual`은 별도 자료 필요, `flagged`는 공유 전 검토 후보입니다.
 - `count`는 해당 지적의 건수입니다. 한 부품에 여러 규칙이 적용될 수 있어 지적 건수 합계를 고유 부품 수로 해석하면 안 됩니다. `locations`는 대표 위치를 최대 10개까지 담습니다. `/packages/0`은 첫 번째 패키지, 빈 문자열은 문서 전체입니다. 키가 민감할 수 있으면 상위 위치까지만 안내합니다.
 - `owner`는 권장 담당 업무입니다. 공급사·보안·빌드·릴리스·라이선스 검토 담당자에게 필요한 요청만 따로 전달하세요.
+
+### 잠금 파일은 언제 제외하나요?
+
+경로의 마지막 파일명이 정확히 `package-lock.json`일 때 아래 표를 적용합니다. 대소문자도 구분합니다. 제품 후보나 외부 부품, 버전·버전 범위·PURL·CPE 필드가 있거나 `externalRefs`에 참조가 있는 항목은 제외하지 않습니다.
+
+| 원본에서 관찰한 형태 | 추가로 확인하는 표시 |
+|---|---|
+| Syft · CycloneDX | `type`이 `file` |
+| Trivy · CycloneDX | `type`이 `application`이고 `properties`에 `aquasecurity:trivy:Class`가 `lang-pkgs`, `aquasecurity:trivy:Type`이 `npm` |
+| Trivy · SPDX | `primaryPackagePurpose`가 `APPLICATION`이고 같은 버전의 Trivy가 작성한 `OTHER` 주석에 `Class: lang-pkgs`와 `Type: npm`이 모두 있음 |
+
+조건에 맞는 행은 `componentCount`, CMP-01~05, EVD-02에서 빼고 `excludedLockfileCount`에 건수를 표시합니다. 같은 이름의 라이브러리와 잠금 파일 아래에 중첩된 부품은 계속 검사합니다. 참조 검사와 공개 전 검토는 원본 전체를 대상으로 하며, 보고서의 위치도 원본 순서를 따릅니다.
+
+[Express 예제 앱의 Syft 원본](../experiments/generators/README.md)에는 70개 행이 있습니다. 이 중 잠금 파일 한 행만 빼면 69개입니다. 앱 자체도 버전이 있는 라이브러리로 기록돼 있어 부품 수에 포함됩니다. npm 의존성만 따로 대조한 실험 결과는 68개입니다.
 
 ## CI에서는 종료 코드를 먼저 확인하세요
 

@@ -1,10 +1,10 @@
 # 같은 프로젝트인데 SBOM 부품 수가 왜 다를까?
 
-**Syft · Trivy · cdxgen · BomLens 비교** · 2026-12-31 · npm 잠금 파일 2개 · sbom-kr 0.1.1
+**Syft · Trivy · cdxgen · BomLens 비교** · 2026-12-31 · npm 잠금 파일 2개 · sbom-kr 0.1.1과 0.2.0
 
 Express 5.3.0을 사용하는 예제 앱의 CycloneDX 파일을 열면 부품이 각각 **70개, 69개, 68개, 68개** 나옵니다. 네 파일을 패키지 이름과 버전으로 맞춰 보니 모두 같은 68개였습니다. Syft에는 앱 자체와 잠금 파일, Trivy에는 잠금 파일이 추가로 들어 있었습니다.
 
-[실행 로그](https://github.com/cheonan-agent/sbom-kr/actions/runs/52914304105) · [생성 원본 ZIP](npm-inventories.zip) · [요약 CSV](results/summary.csv) · [부품별 CSV](results/packages.csv) · [관계 차이](results/edges.json) · [검사 결과와 SHA-256](results/checks.csv)
+[실행 로그](https://github.com/cheonan-agent/sbom-kr/actions/runs/52914304105) · [생성 원본 ZIP](npm-inventories.zip) · [요약 CSV](results/summary.csv) · [부품별 CSV](results/packages.csv) · [관계 차이](results/edges.json) · [0.1.1 결과](results/checks.csv) · [0.2.0 결과](results/checks-0.2.0.csv)
 
 ## 파일을 받았을 때 먼저 확인할 것
 
@@ -29,19 +29,29 @@ BomLens는 공식 이미지의 [정적 분석 경로](https://github.com/sktelec
 
 ## 원본 그대로 sbom-kr에 넣으면?
 
-위 표의 집계는 [별도 스크립트](compare.mjs)로 수행했습니다. 아래는 항목을 제거하거나 버전을 고치지 않고 **원본 10개**를 sbom-kr의 기본 점검에 넣은 결과입니다. 두 입력에서 같은 결과가 나왔습니다.
+두 프로젝트에서 생성한 CycloneDX 8개와 Trivy의 SPDX 2개를 사용했습니다. 원본 SHA-256을 대조하고 파일의 버전이나 부품 배열을 바꾸지 않은 채 [기본 점검](../../docs/rules.md)을 실행했습니다. 차단 없이 검사한 파일이 **4개에서 10개**로 늘었습니다.
 
-| 원본 | CLI 종료 코드 | 해석 |
-|---|---:|---|
-| Syft · CycloneDX 1.6 | 1 | `/package-lock.json` 파일 행에 버전이 없어 CMP-01로 차단 |
-| Trivy · CycloneDX 1.7 | 2 | sbom-kr 0.1.1이 지원하지 않는 입력 버전 |
-| Trivy · 추가 생성한 SPDX 2.3 | 1 | `package-lock.json` 애플리케이션 행의 버전이 없어 CMP-01로 차단 |
-| cdxgen · CycloneDX 1.6 | 0 | 차단 없음. 공급자 정보와 배포본 대조는 확인 필요 |
-| BomLens · CycloneDX 1.6 | 0 | 차단 없음. 공급자 정보와 배포본 대조는 확인 필요 |
+| 생성기와 형식 | 0.1.1 종료 코드 | 0.2.0 종료 코드 | 0.2.0 부품 수 (sbom-kr / Express) | 파일당 제외한 잠금 파일 |
+|---|---|---:|---:|---:|
+| Syft · CycloneDX 1.6 | 1 · 잠금 파일 버전 누락 | 0 | 38 / 69 | 1 |
+| Trivy · CycloneDX 1.7 | 2 · 미지원 버전 | 0 | 37 / 68 | 1 |
+| Trivy · SPDX 2.3 | 1 · 잠금 파일 버전 누락 | 0 | 37 / 68 | 1 |
+| cdxgen · CycloneDX 1.6 | 0 | 0 | 37 / 68 | 0 |
+| BomLens · CycloneDX 1.6 | 0 | 0 | 37 / 68 | 0 |
 
-**검사기에서 발견한 한계** · Syft와 Trivy의 CMP-01은 잠금 파일까지 버전이 필요한 부품으로 취급한 결과입니다. 실제 npm 의존성에 버전이 빠졌다고 판단하면 안 됩니다. Trivy가 출력한 CycloneDX 1.7은 별도 포맷 지원이 필요합니다. 종료 코드로 생성기 품질이나 납품 여부를 평가하지 마세요.
+원본 ZIP에서 `express-app.syft.cdx.json`을 [검사기](https://cheonan-agent.github.io/sbom-kr/)로 열면 **부품 69개 · 잠금 파일 1개 제외**가 표시됩니다. 마지막 행인 `/components/69`는 잠금 파일입니다. Syft가 앱 자체를 버전이 있는 라이브러리로 기록한 행은 유지하므로 위의 npm 의존성 68개보다 하나 많습니다. [제외 조건과 한계](../../docs/rules.md#잠금-파일은-언제-제외하나요)
 
-원본 ZIP을 풀고 `express-app.syft.cdx.json`과 `express-app.bomlens.cdx.json`을 [검사기](https://cheonan-agent.github.io/sbom-kr/)에서 차례로 열어 보세요. Syft 결과의 CMP-01 위치인 `/components/69/version`을 원본에서 찾아보면 마지막 항목이 잠금 파일입니다. Windows의 오프라인 Chrome에서도 입력 10건 중 8건은 CLI와 동일한 보고서가 나왔고, 2건은 같은 버전 오류가 나왔습니다.
+### 세 가지 기준으로 검사하면
+
+| 0.2.0 검사 기준 | 종료 0 | 종료 1 | 차단 사유 |
+|---|---:|---:|---|
+| 기본 점검 | 10 | 0 | 없음 |
+| SKT 공급사 예시 | 4 | 6 | Syft와 Trivy의 제품 정보 미비(DOC-01) |
+| 의료기기 입찰 예시 | 2 | 8 | CycloneDX 8개의 부품별 공급자 미기재(CMP-04) |
+
+Trivy의 SPDX 2개는 공급자를 `NOASSERTION`으로 명시해 검토 대상으로 남습니다. 종료 0이어도 공급자와 실제 배포본의 일치를 확인해야 합니다. 이 표는 선택한 규칙에 따른 결과입니다. 생성기 품질이나 납품 가능 여부를 판정하지 않습니다.
+
+[회귀 테스트](../../tests/generators.test.ts)는 ZIP 전체와 개별 파일의 해시를 확인하고 30건의 부품 수, 지적 내용, 종료 코드, 보고서 스키마를 검사합니다. [오프라인 브라우저 테스트](../../scripts/browser.mjs)는 같은 30건의 다운로드 결과를 CLI와 대조합니다. 저장소 최상위 폴더에서 [개발 환경](../../README.md)을 준비하고 `npm test`, `npm run test:web` 순서로 실행하세요.
 
 ## 입력과 판정 방법
 
@@ -68,7 +78,7 @@ unzip experiments/generators/npm-inventories.zip -d inventory
 node experiments/generators/compare.mjs inventory recount
 ```
 
-PowerShell에서는 첫 줄 대신 `Expand-Archive experiments/generators/npm-inventories.zip inventory`를 실행할 수 있습니다. [기록된 값](results/)과 생성된 파일 네 개를 비교하세요. 원본 ZIP의 SHA-256은 [실행 로그](https://github.com/cheonan-agent/sbom-kr/actions/runs/52914304105)에 남은 `506beaffb244b6c59a8fff2d430e70453aca655ea3de9e3961d3057282802327`입니다.
+PowerShell에서는 첫 줄 대신 `Expand-Archive experiments/generators/npm-inventories.zip inventory`를 실행할 수 있습니다. 생성된 `checks.csv`는 [0.2.0 결과](results/checks-0.2.0.csv)와, 나머지 세 파일은 [같은 이름의 기록](results/)과 비교하세요. [0.1.1의 checks.csv](results/checks.csv)는 이전 동작을 확인할 수 있도록 보존했습니다. 원본 ZIP의 SHA-256은 [실행 로그](https://github.com/cheonan-agent/sbom-kr/actions/runs/52914304105)에 남은 `506beaffb244b6c59a8fff2d430e70453aca655ea3de9e3961d3057282802327`입니다.
 
 생성부터 반복하려면 [실험 워크플로](../../.github/workflows/generators.yml)를 실행하거나 x86-64 Linux에서 아래 명령을 사용하세요. Bash, Docker, Node.js와 npm, curl, jq, tar와 coreutils가 필요합니다. 실험 폴더의 `.in` 파일은 실행 시점에만 일반 매니페스트 이름으로 복사됩니다.
 

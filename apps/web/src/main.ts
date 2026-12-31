@@ -46,6 +46,7 @@ function display(r:Report){
   result=r
   el('origin').textContent=source instanceof File?'내 파일':source==='express'?'Express · 연락처 대체':'예제 파일'
   el('meta').textContent=r.format+'  ·  제품 후보 '+r.productCount+'개  ·  부품 '+r.componentCount+'개  ·  규칙 '+r.applied.length+'개'
+  if(r.excludedLockfileCount) el('meta').textContent+='  ·  잠금 파일 '+r.excludedLockfileCount+'개 제외'
   el('empty').hidden=r.componentCount!==0
   const stats=el('stats')
   stats.replaceChildren()

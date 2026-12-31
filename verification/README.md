@@ -1,4 +1,13 @@
-# sbom-kr 0.1.0 · 실제 파일 검증 기록
+# sbom-kr · 실제 파일 검증 기록
+
+## 0.2.0 · 생성기 4종 회귀 테스트
+
+2026-12-31에 [같은 원본 10개로 0.1.1과 0.2.0을 비교](../experiments/generators/README.md)했습니다. [변경 전](../experiments/generators/results/checks.csv)과 [변경 후](../experiments/generators/results/checks-0.2.0.csv)의 각 행에 원본 SHA-256이 있습니다. 부품·의존 관계 집계 파일 3개는 다시 생성해도 바이트 단위로 같았습니다.
+
+- Windows x64, Node.js 26.15.0에서 `npm test` 61개를 통과했습니다. 같은 이름의 라이브러리, 잠금 파일 안의 민감정보, 잘못된 참조, 중첩된 부품을 별도로 시험했습니다.
+- Chrome 159.0.8154.113에서 `npm run test:web`으로 원본 10개와 Express 재현 표본 1개를 각각 세 기준으로 검사했습니다. 오프라인 웹과 CLI의 JSON 결과 33쌍이 일치했습니다. 검사 중 외부 요청은 0건이었습니다.
+
+## 0.1.0 · GitHub 내보내기 표본
 
 **검사일 2026-12-31** · Windows x64, Node.js 26.15.0, Chrome 159.0.8154.113
 

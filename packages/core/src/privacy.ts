@@ -3,7 +3,7 @@ import { InputError, type Doc, type Flag } from './types.ts'
 // Report paths are data too. Never include arbitrary extension keys in a report.
 const PUBLIC_KEYS = new Set([
   'packages', 'components', 'component', 'metadata', 'properties', 'value', 'name',
-  'versionInfo', 'version', 'checksums', 'hashes', 'purl', 'supplier', 'licenses',
+  'versionInfo', 'version', 'versionRange', 'isExternal', 'checksums', 'hashes', 'purl', 'supplier', 'licenses',
   'licenseDeclared', 'licenseConcluded', 'externalRefs', 'relationships', 'dependencies',
   'creationInfo', 'timestamp', 'created', 'tools', 'creators', 'documentDescribes',
   'SPDXID', 'bom-ref', 'ref', 'dependsOn', 'externalReferences', 'url', 'email',

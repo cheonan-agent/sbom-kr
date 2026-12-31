@@ -1,12 +1,13 @@
 # sbom-kr 실무 안내서
 
-**0.1.1 로컬 미리보기 · 문서 검토일 2026-12-31**
+**0.2.0 · 문서 검토일 2026-12-31**
 
 처음 시작할 때는 실제 고객 파일 대신 [합성 예제](../contracts/inputs/supplier.cdx.json)로 검사 기준을 바꿔 보세요. 배포 묶음에 포함된 `dist/sbom-kr.html`을 로컬에서 열거나 프로젝트 루트에서 `node dist/cli.mjs demo`를 실행할 수 있습니다. 소스만 받은 경우 [빌드 방법](../README.md)을 먼저 확인하세요.
 
 | 지금 하는 일 | 읽을 문서 |
 |---|---|
 | 같은 npm 잠금 파일에서 생성한 SBOM의 부품 수, 해시, 의존성 관계를 대조합니다 | [Syft·Trivy·cdxgen·BomLens 비교 실험](../experiments/generators/README.md) |
+| CycloneDX 1.7의 외부 부품과 npm 잠금 파일이 어떻게 집계됐는지 확인합니다 | [버전 범위](rules.md#외부-부품의-버전-범위) · [잠금 파일 분류](rules.md#잠금-파일은-언제-제외하나요) |
 | GitHub 원본과 같은 판정을 재현합니다 | [Express SBOM 검증 기록](../verification/README.md) |
 | GitHub에서 JSON을 내려받고 대상 릴리스를 확인합니다 | [지난달 납품본에도 이 SBOM을 써도 될까요?](github-export.md) |
 | SKT 참고 기준과 특정 의료기기 입찰 조건을 비교합니다 | [회사 이름을 모든 공급자 칸에 써도 될까요?](component-supplier.md) |

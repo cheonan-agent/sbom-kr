@@ -15,14 +15,14 @@ function level(profile: Profile, id: Flag['id'], state: Flag['state']): Flag['le
 
 export function evaluate(doc: Doc, format: Format, profile: Profile) {
   const spdx = format === 'SPDX-2.3'
-  const { products, components, relations } = spdx ? spdxInventory(doc) : cdxInventory(doc)
+  const { products, components, relations, excludedLockfileCount } = spdx ? spdxInventory(doc) : cdxInventory(doc)
   const flags: Flag[] = relations
   function emit(id: Flag['id'], owner: Flag['owner'], issue?: Observation) {
     if (!issue) return
     flags.push({ id, owner, ...issue, level: level(profile, id, issue.state) })
   }
 
-  const product = products.length === 1 ? identity(products[0]!, spdx, true) :
+  const product = products.length === 1 ? identity(products[0]!, format, true) :
     spdx ? unclear('/packages') : missing('/metadata/component')
   emit('DOC-01', 'release', product)
   emit('DOC-02', 'build', provenance(doc, spdx))
@@ -30,7 +30,7 @@ export function evaluate(doc: Doc, format: Format, profile: Profile) {
   emit('EVD-01', 'release', { state: 'manual', reason: 'release_evidence', location: '' })
 
   for (const component of components) {
-    emit('CMP-01', 'build', identity(component, spdx))
+    emit('CMP-01', 'build', identity(component, format))
     const purl = identifier(component, spdx)
     if (profile === 'skt-example' && purl?.state === 'missing') {
       emit('CMP-02', 'supplier', { state: 'manual', reason: 'purl_exception', location: purl.location })
@@ -43,5 +43,5 @@ export function evaluate(doc: Doc, format: Format, profile: Profile) {
     }
   }
 
-  return { productCount: products.length, componentCount: components.length, flags }
+  return { productCount: products.length, componentCount: components.length, excludedLockfileCount, flags }
 }

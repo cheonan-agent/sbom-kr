@@ -1,6 +1,6 @@
 import { PackageURL } from 'packageurl-js'
 import { object, type Entry } from './adapters.ts'
-import type { Doc, Flag } from './types.ts'
+import type { Doc, Flag, Format } from './types.ts'
 
 // An absent issue means the field is present. Never retain the observed value.
 type Issue = Pick<Flag, 'state' | 'reason' | 'location'>
@@ -44,10 +44,29 @@ function alternative(items: unknown, location: string, inspect: (item: Doc) => R
   return issue
 }
 
-export function identity({ data, path }: Entry, spdx: boolean, product = false): Result {
-  const attr = spdx ? 'versionInfo' : 'version'
+// Basic VERS shape only. Resolving a range against the deployment environment
+// and evaluating ecosystem-specific constraints require separate evidence.
+function externalRange(value: unknown): boolean {
+  if (typeof value !== 'string' || value.length > 4096 || !/^vers:[a-z][a-z0-9.+-]*\//.test(value)) return false
+  const constraints = value.slice(value.indexOf('/') + 1).trim()
+  return constraints === '*' || constraints.split('|').every(part =>
+    /^(?:<=|>=|!=|<|>|=)?\s*[^\s<>=!|/*]+$/.test(part.trim()))
+}
+
+export function identity({ data, path }: Entry, format: Format, product = false): Result {
+  const attr = format === 'SPDX-2.3' ? 'versionInfo' : 'version'
   const version = data[attr]
   let versionIssue = field(version, path + '/' + attr)
+  if (format === 'CycloneDX-1.7') {
+    if (data.isExternal !== undefined && (typeof data.isExternal !== 'boolean' || (product && data.isExternal))) {
+      return invalid(path + '/isExternal')
+    }
+    if (data.versionRange !== undefined) {
+      const location = path + '/versionRange'
+      versionIssue = data.isExternal === true && version === undefined && externalRange(data.versionRange)
+        ? { state: 'manual', reason: 'external_version_range', location } : invalid(location)
+    }
+  }
   if (!versionIssue && product && /^(?:main$|master$|HEAD$|refs\/(?:heads|remotes)\/)/i.test(version.trim())) {
     versionIssue = unclear(path + '/' + attr, 'branch_ref')
   }
@@ -84,7 +103,8 @@ function tool(doc: Doc, spdx: boolean): Result {
   const tools = doc.metadata?.tools
   const path = '/metadata/tools'
   if (!empty(tools) && !object(tools) && !Array.isArray(tools)) return invalid(path)
-  return alternative(Array.isArray(tools) ? tools : tools?.components, path,
+  const items = Array.isArray(tools) ? tools : [...(tools?.components ?? []), ...(tools?.services ?? [])]
+  return alternative(items, path,
     item => worst(field(item.name, path), field(item.version, path)))
 }
 

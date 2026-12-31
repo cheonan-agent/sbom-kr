@@ -1199,6 +1199,32 @@ function object(value) {
 function entries(values = [], parent) {
   return values.map((data, index) => ({ data, path: parent + "/" + index }));
 }
+function npmLockfile(data, spdx) {
+  if (typeof data.name !== "string" || !/(?:^|[\\/])package-lock\.json$/.test(data.name)) return false;
+  if (["version", "versionInfo", "versionRange", "purl", "cpe"].some((k) => Object.hasOwn(data, k))) return false;
+  if (data.isExternal !== void 0 && data.isExternal !== false) return false;
+  if (data.externalRefs !== void 0 && (!Array.isArray(data.externalRefs) || data.externalRefs.length)) return false;
+  if (spdx) {
+    if (data.primaryPackagePurpose !== "APPLICATION" || !Array.isArray(data.annotations)) return false;
+    const classes = /* @__PURE__ */ new Set();
+    const types = /* @__PURE__ */ new Set();
+    for (const a of data.annotations) {
+      if (!object(a) || a.annotationType !== "OTHER" || typeof a.annotator !== "string" || !/^Tool: trivy-\d+\.\d+\.\d+$/.test(a.annotator)) continue;
+      if (a.comment === "Class: lang-pkgs") classes.add(a.annotator);
+      if (a.comment === "Type: npm") types.add(a.annotator);
+    }
+    return [...classes].some((tool2) => types.has(tool2));
+  }
+  if (data.type === "file") return true;
+  if (data.type !== "application" || !Array.isArray(data.properties)) return false;
+  const has = (key, value) => data.properties.some((p) => object(p) && p.name === "aquasecurity:trivy:" + key && p.value === value);
+  return has("Class", "lang-pkgs") && has("Type", "npm");
+}
+function inventory(products, candidates, relations, spdx) {
+  const roots = new Set(products);
+  const components = candidates.filter((entry) => roots.has(entry) || !npmLockfile(entry.data, spdx));
+  return { products, components, relations, excludedLockfileCount: candidates.length - components.length };
+}
 var References = class {
   ids = /* @__PURE__ */ new Set();
   flags = [];
@@ -1258,7 +1284,7 @@ function spdxInventory(doc) {
   }
   const products = packages.filter(({ data }) => typeof data.SPDXID === "string" && data.SPDXID.trim() && described.has(data.SPDXID));
   const components = products.length === 1 ? packages.filter((item) => item !== products[0]) : packages;
-  return { products, components, relations: refs.flags };
+  return inventory(products, components, refs.flags, true);
 }
 function cdxInventory(doc) {
   const refs = new References();
@@ -1273,27 +1299,23 @@ function cdxInventory(doc) {
   for (const { data, path } of [...products, ...components]) {
     refs.define(data["bom-ref"], path + "/bom-ref", true);
   }
-  function indexServices(values = [], parent) {
-    for (const [index, service] of values.entries()) {
+  function indexTree(values = [], parent, key = "services") {
+    for (const [index, item] of values.entries()) {
       const path = parent + "/" + index;
-      refs.define(service["bom-ref"], path + "/bom-ref", true);
-      indexServices(service.services, path + "/services");
+      refs.define(item["bom-ref"], path + "/bom-ref", true);
+      indexTree(item[key], path + "/" + key, key);
     }
   }
-  indexServices(doc.services, "/services");
+  indexTree(doc.services, "/services");
   const tools = doc.metadata?.tools;
   if (object(tools)) {
-    for (const key of ["components", "services"]) {
-      if (!Array.isArray(tools[key])) continue;
-      for (const { data, path } of entries(tools[key], "/metadata/tools/" + key)) {
-        if (object(data)) refs.define(data["bom-ref"], path + "/bom-ref", true);
-      }
-    }
+    indexTree(tools.components, "/metadata/tools/components", "components");
+    indexTree(tools.services, "/metadata/tools/services");
   }
   for (const { data, path } of entries(doc.dependencies, "/dependencies")) {
     refs.check([data.ref, ...data.dependsOn ?? [], ...data.provides ?? []], path, /^urn:cdx:/i);
   }
-  return { products, components, relations: refs.flags };
+  return inventory(products, components, refs.flags, false);
 }
 
 // packages/core/src/fields.ts
@@ -1325,10 +1347,24 @@ function alternative(items, location, inspect) {
   }
   return issue;
 }
-function identity({ data, path }, spdx, product = false) {
-  const attr = spdx ? "versionInfo" : "version";
+function externalRange(value) {
+  if (typeof value !== "string" || value.length > 4096 || !/^vers:[a-z][a-z0-9.+-]*\//.test(value)) return false;
+  const constraints = value.slice(value.indexOf("/") + 1).trim();
+  return constraints === "*" || constraints.split("|").every((part) => /^(?:<=|>=|!=|<|>|=)?\s*[^\s<>=!|/*]+$/.test(part.trim()));
+}
+function identity({ data, path }, format, product = false) {
+  const attr = format === "SPDX-2.3" ? "versionInfo" : "version";
   const version = data[attr];
   let versionIssue = field(version, path + "/" + attr);
+  if (format === "CycloneDX-1.7") {
+    if (data.isExternal !== void 0 && (typeof data.isExternal !== "boolean" || product && data.isExternal)) {
+      return invalid(path + "/isExternal");
+    }
+    if (data.versionRange !== void 0) {
+      const location = path + "/versionRange";
+      versionIssue = data.isExternal === true && version === void 0 && externalRange(data.versionRange) ? { state: "manual", reason: "external_version_range", location } : invalid(location);
+    }
+  }
   if (!versionIssue && product && /^(?:main$|master$|HEAD$|refs\/(?:heads|remotes)\/)/i.test(version.trim())) {
     versionIssue = unclear(path + "/" + attr, "branch_ref");
   }
@@ -1360,8 +1396,9 @@ function tool(doc, spdx) {
   const tools = doc.metadata?.tools;
   const path = "/metadata/tools";
   if (!empty(tools) && !object(tools) && !Array.isArray(tools)) return invalid(path);
+  const items = Array.isArray(tools) ? tools : [...tools?.components ?? [], ...tools?.services ?? []];
   return alternative(
-    Array.isArray(tools) ? tools : tools?.components,
+    items,
     path,
     (item) => worst(field(item.name, path), field(item.version, path))
   );
@@ -1451,18 +1488,18 @@ function level(profile, id, state) {
 }
 function evaluate(doc, format, profile) {
   const spdx = format === "SPDX-2.3";
-  const { products, components, relations } = spdx ? spdxInventory(doc) : cdxInventory(doc);
+  const { products, components, relations, excludedLockfileCount } = spdx ? spdxInventory(doc) : cdxInventory(doc);
   const flags = relations;
   function emit(id, owner, issue) {
     if (!issue) return;
     flags.push({ id, owner, ...issue, level: level(profile, id, issue.state) });
   }
-  const product = products.length === 1 ? identity(products[0], spdx, true) : spdx ? unclear("/packages") : missing("/metadata/component");
+  const product = products.length === 1 ? identity(products[0], format, true) : spdx ? unclear("/packages") : missing("/metadata/component");
   emit("DOC-01", "release", product);
   emit("DOC-02", "build", provenance(doc, spdx));
   emit("EVD-01", "release", { state: "manual", reason: "release_evidence", location: "" });
   for (const component of components) {
-    emit("CMP-01", "build", identity(component, spdx));
+    emit("CMP-01", "build", identity(component, format));
     const purl = identifier(component, spdx);
     if (profile === "skt-example" && purl?.state === "missing") {
       emit("CMP-02", "supplier", { state: "manual", reason: "purl_exception", location: purl.location });
@@ -1474,7 +1511,7 @@ function evaluate(doc, format, profile) {
       emit("EVD-02", "supplier", { state: "manual", reason: "eol_evidence", location: component.path });
     }
   }
-  return { productCount: products.length, componentCount: components.length, flags };
+  return { productCount: products.length, componentCount: components.length, excludedLockfileCount, flags };
 }
 
 // packages/core/src/input.ts
@@ -1585,8 +1622,8 @@ function checkCyclone(doc) {
       if (Array.isArray(tools)) records(tools);
       else {
         object2(tools);
-        records(tools.components);
-        records(tools.services);
+        components(tools);
+        services(tools);
       }
     }
   }
@@ -1624,9 +1661,9 @@ function parseInput(input) {
     return { doc, format: "SPDX-2.3" };
   }
   if (doc.bomFormat === "CycloneDX") {
-    if (doc.specVersion !== "1.6") throw new InputError("VERSION");
+    if (doc.specVersion !== "1.6" && doc.specVersion !== "1.7") throw new InputError("VERSION");
     checkCyclone(doc);
-    return { doc, format: "CycloneDX-1.6" };
+    return { doc, format: doc.specVersion === "1.7" ? "CycloneDX-1.7" : "CycloneDX-1.6" };
   }
   throw new InputError("FORMAT");
 }
@@ -1642,6 +1679,8 @@ var PUBLIC_KEYS = /* @__PURE__ */ new Set([
   "name",
   "versionInfo",
   "version",
+  "versionRange",
+  "isExternal",
   "checksums",
   "hashes",
   "purl",
@@ -1769,8 +1808,8 @@ function inspectPrivacy(doc) {
 }
 
 // packages/core/src/index.ts
-var VERSION = "0.1.1";
-var POLICY_VERSION = "0.1.1";
+var VERSION = "0.2.0";
+var POLICY_VERSION = "0.2.0";
 var errors = {
   SIZE: "파일 크기가 10 MiB를 초과했습니다.",
   UTF8: "UTF-8 인코딩으로 다시 저장하세요.",
@@ -1781,8 +1820,8 @@ var errors = {
   COMPONENTS: "패키지 또는 구성요소는 10,000개까지 지원합니다.",
   RELATIONS: "관계는 50,000개까지 지원합니다.",
   STRUCTURE: "SBOM 필드의 형식이나 배열 구조를 확인하세요.",
-  FORMAT: "SPDX 2.3 또는 CycloneDX 1.6 JSON 파일을 선택하세요.",
-  VERSION: "이 버전은 지원하지 않습니다. SPDX 2.3 또는 CycloneDX 1.6 JSON을 사용하세요.",
+  FORMAT: "SPDX 2.3 또는 CycloneDX 1.6·1.7 JSON 파일을 선택하세요.",
+  VERSION: "이 버전은 지원하지 않습니다. SPDX 2.3 또는 CycloneDX 1.6·1.7 JSON을 사용하세요.",
   WRAPPER: "sbom 래퍼 안에 SPDX 문서 한 개만 포함하세요.",
   NOT_READY: "생성 대기 응답입니다. GitHub에서 완성된 SBOM 파일을 내려받으세요.",
   PRIVACY_LIMIT: "공개 전 검토 대상이 50,000건을 초과했습니다.",
@@ -1813,7 +1852,7 @@ function group(flags) {
 function check(input, profile = "base") {
   if (!PROFILES.includes(profile)) throw new InputError("PROFILE");
   const { doc, format } = parseInput(input);
-  const { productCount, componentCount, flags } = evaluate(doc, format, profile);
+  const { productCount, componentCount, excludedLockfileCount, flags } = evaluate(doc, format, profile);
   const findings = group(flags.concat(inspectPrivacy(doc)));
   return {
     schemaVersion: "1",
@@ -1823,6 +1862,7 @@ function check(input, profile = "base") {
     format,
     componentCount,
     productCount,
+    ...excludedLockfileCount ? { excludedLockfileCount } : {},
     applied: RULES.filter((id) => id !== "EVD-02" || profile === "skai-2026"),
     findings,
     exitCode: findings.some((f) => f.level === "block") ? 1 : 0
@@ -1873,6 +1913,7 @@ var actions = {
   "SHR-03": "연락처 공개 범위와 저작권 고지 의무를 함께 확인하세요. 저작권 문구는 일괄 삭제하지 마세요."
 };
 var reasons = {
+  external_version_range: "외부 부품의 버전 범위",
   not_provided: "미기재",
   no_assertion: "판단 유보",
   explicit_none: "없음으로 명시",
@@ -1897,6 +1938,7 @@ function category(f) {
   return "quality";
 }
 function action(f) {
+  if (f.reason === "external_version_range") return "실행 환경에서 제공하는 부품의 실제 버전이 지정된 범위에 드는지 확인해 주세요.";
   if (f.reason === "purl_exception") return "자체 개발 부품 등 PURL 예외인지 확인하고 해당 근거를 남겨 주세요.";
   if (f.reason === "branch_ref") return "브랜치명이 기록되어 있습니다. 납품한 릴리스 태그 또는 빌드 번호를 확인해 주세요.";
   return actions[f.id];
@@ -1912,12 +1954,16 @@ function positions(f) {
   return f.locations.map((s) => s || "문서 전체").join(", ") + (f.locations.length < f.count ? " (대표 위치)" : "");
 }
 var disclaimer = "비공식 참고용 · 선택 항목만 검사하며 납품 승인, 취약점 유무, 배포본 일치를 보증하지 않습니다.";
+function lockfileNote(count) {
+  return "잠금 파일 " + count + "개를 부품 집계에서 제외했습니다. 참조 관계와 공개 전 검토에는 포함했습니다.";
+}
 function summary(r) {
   const rows = [
     "sbom-kr " + r.engineVersion + "  /  " + profileNames[r.profile] + "  /  " + r.format,
     "제품 후보 " + r.productCount + "개 · 부품 " + r.componentCount + "개 · 적용 규칙 " + r.applied.length + "개",
     r.exitCode ? "보완 필요 (종료 1)" : "차단 항목 없음 (종료 0)"
   ];
+  if (r.excludedLockfileCount) rows.push(lockfileNote(r.excludedLockfileCount));
   for (const f of r.findings) {
     rows.push(
       "",
@@ -1931,6 +1977,7 @@ function summary(r) {
 }
 function requestMarkdown(r, only) {
   const lines = ["# SBOM 보완 요청 초안", "", profileNames[r.profile] + " · " + r.format + " · 기준 버전 " + r.policyVersion, "", disclaimer, ""];
+  if (r.excludedLockfileCount) lines.push(lockfileNote(r.excludedLockfileCount), "");
   if (!r.componentCount) lines.push("부품이 집계되지 않았습니다. 수집 범위를 확인해 주세요.", "");
   for (const who of Object.keys(owners)) {
     if (only && who !== only) continue;
@@ -2060,7 +2107,7 @@ var help = [
   "  -h, --help         도움말",
   "  --version          버전",
   "",
-  "지원 형식  SPDX 2.3 JSON, CycloneDX 1.6 JSON (최대 10 MiB)",
+  "지원 형식  SPDX 2.3 JSON, CycloneDX 1.6·1.7 JSON (최대 10 MiB)",
   "종료 코드  0 차단 없음 · 1 차단 항목 있음 · 2 입력 또는 실행 오류",
   "미확인 항목은 담당자가 검토해 주세요. 이 도구는 공식 인증을 제공하지 않습니다."
 ].join("\n");

@@ -119,8 +119,8 @@ function checkCyclone(doc: Doc): void {
       if (Array.isArray(tools)) records(tools)
       else {
         object(tools)
-        records(tools.components)
-        records(tools.services)
+        components(tools)
+        services(tools)
       }
     }
   }
@@ -161,9 +161,9 @@ export function parseInput(input: string | Uint8Array): { doc: Doc; format: Form
     return { doc, format: 'SPDX-2.3' }
   }
   if (doc.bomFormat === 'CycloneDX') {
-    if (doc.specVersion !== '1.6') throw new InputError('VERSION')
+    if (doc.specVersion !== '1.6' && doc.specVersion !== '1.7') throw new InputError('VERSION')
     checkCyclone(doc)
-    return { doc, format: 'CycloneDX-1.6' }
+    return { doc, format: doc.specVersion === '1.7' ? 'CycloneDX-1.7' : 'CycloneDX-1.6' }
   }
   throw new InputError('FORMAT')
 }

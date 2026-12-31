@@ -38,7 +38,7 @@ function invoke(code: number, ...args: string[]) {
 test('Korean CLI help and version are usable without input', () => {
   assert.match(invoke(0, '-h').stdout, /사용|도움말/)
   assert.match(invoke(0, '--help').stdout, /check.*로컬/)
-  assert.equal(invoke(0, '--version').stdout.trim(), '0.1.1')
+  assert.equal(invoke(0, '--version').stdout.trim(), '0.2.0')
 })
 
 test('demo and check return 0 for warnings and 1 for blocking findings', () => {
