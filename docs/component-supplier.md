@@ -40,4 +40,4 @@ node -e "const d=JSON.parse(require('node:fs').readFileSync('sample.json','utf8'
 
 [문서 목록](README.md) · [다른 규칙의 기준 비교](rules.md) · [NIS 20개 항목 대응표](nis-2024.md)
 
-검토일 2026-12-31 · sbom-kr 0.2.0
+검토일 2026-12-31 · sbom-kr 0.3.1

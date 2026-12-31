@@ -22,6 +22,15 @@
 - 스키마로 검증한 뒤 의미도 시험한다. 모든 지적 ID가 `applied`에 있는지, 프로필에 따른 필수 규칙 집합이 정확한지, 모든 위치가 입력 또는 허용된 보완 위치에 해당하는지 확인한다. 위치는 문자열 오름차순으로 정렬한다. 차단이 한 건이라도 있으면 종료 1이다.
 - 이 스키마는 검사 결과를 검증한다. 입력 SPDX·CycloneDX의 전체 규격 적합성은 별도로 검증해야 한다. 검사 중 외부 참조를 내려받지 않는다.
 
+## 0.3.1 판정 변경
+
+스키마와 `schemaVersion`은 바뀌지 않았다. 새 사유 값도 없다. 같은 파일의 결과가 달라질 수 있는 곳은 다음과 같다.
+
+- `excludedLockfileCount`는 잠금 파일뿐 아니라 [집계에서 뺀 모든 파일 항목](../docs/rules.md#잠금-파일은-언제-제외하나요)을 센다. 이 항목만으로 종료 1이던 파일은 종료 0이 될 수 있다.
+- SHR-01이 더 많은 형태의 인증정보를 찾으므로 종료 0이던 파일이 종료 1이 될 수 있다.
+- 범위·브랜치·`UNKNOWN` 버전은 CMP-01과 DOC-01의 `unknown`, 도구 제조사로 기록된 작성자는 DOC-03의 `author_review`로 나온다. 모두 `warn`이라 종료 코드를 바꾸지 않는다.
+- 부품이 0개면 EVD-01이 두 건이다. 기존 `manual`에 `owner`가 `build`이고 `state`가 `missing`인 지적이 추가된다. 이 지적도 `warn`이다.
+
 ## 0.3.0 기준별 비교
 
 `node dist/cli.mjs compare contracts/inputs/supplier.cdx.json --json`은 [비교 스키마](comparison.schema.json)에 맞는 객체 하나를 출력한다. 스키마 검사기에 [단일 보고서 스키마](report.schema.json)를 `report.schema.json`으로 등록한 뒤 비교 스키마를 로드한다. [Ajv 사용 예](../tests/comparison.test.ts)를 참고한다.

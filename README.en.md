@@ -42,7 +42,7 @@ node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile cisa-2026
 node dist/cli.mjs compare fixtures/express.redacted.spdx.json --out review-express
 ```
 
-> If you used 0.1.0, **check your files again with 0.1.1 or later**. Some URLs containing credentials were missed. Review query tokens and other [detection limits](verification/security-audit.md) manually.
+> If you used 0.1.0, **check your files again with 0.1.1 or later**. Some URLs containing credentials were missed. No check finds every secret, so also review the original file and the [detection limits](docs/rules.md#shr-01--shr-02--shr-03).
 
 ## What changes with the profile?
 
@@ -84,10 +84,10 @@ npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-a
 
 [Syft, Trivy, cdxgen and BomLens compared](experiments/generators/README.md) · One npm app yielded 70, 69, 68 and 68 component rows. All four inventories included the same 68 dependencies. See the [measured data](experiments/generators/results/summary.csv), [original outputs](experiments/generators/npm-inventories.zip) and [comparison script](experiments/generators/compare.mjs).
 
-sbom-kr reads Trivy’s CycloneDX 1.7 output and [distinguishes npm lockfile records from components](docs/rules.md#잠금-파일은-언제-제외하나요). In v0.3.0, all 10 original files finish the default check with exit code 0, up from 4 in 0.1.1. Review supplier information and compare the inventory with the shipped build before sharing.
+sbom-kr reads Trivy’s CycloneDX 1.7 output and [keeps the file records of Syft and Trivy, such as lockfiles, manifests and binaries, out of the component count](docs/rules.md#잠금-파일은-언제-제외하나요). In v0.3.0, all 10 original files finish the default check with exit code 0, up from 4 in 0.1.1. Review supplier information and compare the inventory with the shipped build before sharing.
 
 [Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [v0.3.0 checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.0/SHA256SUMS)
 
-After installing dependencies, run `npm test` to typecheck, build and run the Node tests. Run `npm run test:web` with Chrome or Edge installed. Set `CHROME_PATH` if necessary. Both suites in v0.3.0 check the ten original SBOMs across all four profiles and require `tar.exe` on Windows or `unzip` elsewhere. See the [regression results CSV](experiments/generators/results/checks-0.3.0.csv). Run `npm run bench` for a synthetic 5,000-component benchmark.
+After installing dependencies, run `npm test` to typecheck, build and run the Node tests. Run `npm run test:web` with Chrome or Edge installed. Set `CHROME_PATH` if necessary. Both suites check the ten original SBOMs across all four profiles and require `tar.exe` on Windows or `unzip` elsewhere. See the [regression results CSV](experiments/generators/results/checks-0.3.1.csv). Run `npm run bench` for a synthetic 5,000-component benchmark.
 
 Do not submit real customer data in issues. Use synthetic examples. Project code is licensed under [Apache-2.0](LICENSE). Bundled packageurl-js uses MIT. The test fixture derives from a public GitHub export marked CC0-1.0 with contact details replaced.
