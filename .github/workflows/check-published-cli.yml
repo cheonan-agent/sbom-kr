@@ -1,0 +1,45 @@
+name: Verify published sbom-kr 0.2.0
+on:
+  push:
+    branches: [verify/cli-v0.2.0]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  install:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: '@cheonan-agent'
+      - name: Install the exact version from GitHub Packages with a fresh cache
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm install --prefix ./consumer --cache ./empty-cache --registry=https://npm.pkg.github.com --prefer-online --ignore-scripts --no-audit --no-fund --save-exact @cheonan-agent/sbom-kr@0.2.0
+        shell: bash
+      - name: Check registry origin and record archive integrity
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          const lock = JSON.parse(readFileSync('consumer/package-lock.json','utf8'))
+          const entry = lock.packages['node_modules/@cheonan-agent/sbom-kr']
+          assert.equal(entry.version, '0.2.0')
+          assert.equal(new URL(entry.resolved).origin, 'https://npm.pkg.github.com')
+          assert.match(entry.integrity, /^sha(?:1|256|384|512)-[A-Za-z0-9+/]+=*$/)
+          console.log('Verified npm.pkg.github.com', entry.version, entry.integrity)
+          JS
+      - name: Compare the installed command with the release on 33 checks
+        run: node scripts/check-installed.mjs "${{ github.workspace }}/consumer"
