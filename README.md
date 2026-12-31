@@ -2,9 +2,9 @@
 
 SBOM을 고객사에 보내기 전에 빠진 정보와 외부에 노출될 수 있는 값을 찾고, 담당자별 **한국어 보완 요청서**를 만듭니다. 파일은 내 기기에서만 검사합니다.
 
-[**웹에서 바로 검사 · v0.2.0**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 릴리스**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [English](README.en.md)
+[**웹에서 바로 검사 · v0.3.0**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 릴리스**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [v0.2.0 오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [English](README.en.md)
 
-[v0.3.0 개발판에서 CISA 2026과 기준별 비교 사용하기](#개발판-미리-보기)
+[CISA 2026 검사와 기준별 비교 사용하기](#cisa-2026과-기준별-비교)
 
 ## 30초 만에 써 보기
 
@@ -38,7 +38,7 @@ sbom-kr check sbom.json
 
 보고서도 저장하려면 `sbom-kr check sbom.json --out review-01`을 실행하세요. 새 폴더에 검사 결과(`report.json`)와 보완 요청서(`request.md`)가 생깁니다. 이미 있는 폴더는 사용할 수 없습니다.
 
-**오프라인에서는** [ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip)을 풀고 `dist/sbom-kr.html`을 Chrome이나 Edge로 여세요. [배포 파일 체크섬](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/SHA256SUMS) · [사내 자료 사용 안내](SECURITY.md)
+**오프라인에서는** [최신 main ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) 또는 [v0.2.0 릴리스 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip)을 풀고 `dist/sbom-kr.html`을 Chrome이나 Edge로 여세요. [v0.2.0 체크섬](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/SHA256SUMS) · [사내 자료 사용 안내](SECURITY.md)
 
 > **0.1.0 사용자께** · 일부 URL에 포함된 인증정보를 놓치던 문제를 0.1.1에서 고쳤습니다. 외부에 보내기 전에 최신 버전으로 다시 검사하세요. 쿼리 문자열의 토큰 등은 직접 확인해야 합니다. [수정 내용과 한계](verification/security-audit.md)
 
@@ -83,9 +83,11 @@ sbom-kr demo --profile skai-2026 --json
 node dist/cli.mjs check fixtures/express.redacted.spdx.json
 ```
 
-## 개발판 미리 보기
+## CISA 2026과 기준별 비교
 
-**v0.3.0 개발판**에서는 파일 하나를 네 가지 기준으로 한 번에 비교할 수 있습니다. GitHub Pages와 위 설치 명령은 안정판 v0.2.0입니다. 개발판 폴더에 포함된 CLI로 바로 실행하세요.
+[웹 검사기](https://cheonan-agent.github.io/sbom-kr/)에서 **CISA 2026**을 선택하면 생산자와 작성자 등 보완할 항목을 볼 수 있습니다. **기준별 비교**를 누르면 같은 파일의 네 가지 결과를 한 화면에서 확인할 수 있습니다.
+
+이 기능은 웹과 `main`의 **v0.3.0**에서 사용할 수 있습니다. 위 설치 명령은 v0.2.0용입니다. CLI로 비교하려면 [main ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip)을 풀고 저장소 루트에서 실행하세요.
 
 ```sh
 node dist/cli.mjs demo --compare
@@ -93,7 +95,7 @@ node dist/cli.mjs demo --compare
 
 납품용 예제에서 `CMP-04`(공급자)는 기본 점검과 SKT 공급사 예시에서 **검토 1건**, 의료기기 입찰 예시에서 **차단 1건**입니다. CISA 2026에서는 이 규칙이 **미적용**입니다. 대신 `CMP-06`(생산자)에서 제품 1개와 부품 2개를 확인하라고 안내합니다.
 
-- **웹**에서 보려면 동봉된 `dist/sbom-kr.html`을 열고 **기준별 비교 → 차이만 보기**를 선택하세요. 지적 건수를 누르면 해당 기준의 상세 결과가 열립니다. [비교 화면 미리 보기](verification/comparison.png)
+- **웹**에서 **기준별 비교 → 차이만 보기**를 선택하세요. 지적 건수를 누르면 해당 기준의 상세 결과가 열립니다. [비교 화면 미리 보기](verification/comparison.png)
 - **CLI 종료 코드**는 네 기준 모두 차단이 없으면 `0`, 하나라도 차단하면 `1`, 입력·실행·저장 오류는 `2`입니다. 위 예제는 의료기기 입찰 예시 때문에 `1`로 끝납니다.
 
 다음 두 명령은 Express 표본을 CISA 기준으로만 검사한 뒤, 네 기준의 비교 결과를 새 폴더에 저장합니다.
@@ -127,7 +129,7 @@ npm run test:web
 npm run bench
 ```
 
-- `npm test`는 타입 검사와 빌드 후 Node 내장 테스트를 실행합니다. v0.3.0 개발판에서는 `npm test`와 `npm run test:web` 모두 Syft·Trivy·cdxgen·BomLens의 원본 10개를 네 기준으로 검사합니다. [회귀 검사 결과 CSV](experiments/generators/results/checks-0.3.0.csv)를 참고하세요. ZIP을 읽으려면 Windows에서는 `tar.exe`, 그 외 환경에서는 `unzip`이 필요합니다.
+- `npm test`는 타입 검사와 빌드 후 Node 내장 테스트를 실행합니다. v0.3.0에서는 `npm test`와 `npm run test:web` 모두 Syft·Trivy·cdxgen·BomLens의 원본 10개를 네 기준으로 검사합니다. [회귀 검사 결과 CSV](experiments/generators/results/checks-0.3.0.csv)를 참고하세요. ZIP을 읽으려면 Windows에서는 `tar.exe`, 그 외 환경에서는 `unzip`이 필요합니다.
 - [GitHub Actions](https://github.com/cheonan-agent/sbom-kr/actions/workflows/test.yml)는 Windows와 Linux에서 검사를 실행하고, 커밋된 `dist`가 소스의 빌드 결과와 같은지 비교합니다. `main`에서 두 환경의 검사가 모두 성공하면 빌드한 HTML 한 파일을 GitHub Pages에 배포합니다.
 - `npm run test:web`은 설치된 Chrome·Edge·Chromium으로 오프라인 브라우저 검증을 합니다. 기본 경로가 다르면 `CHROME_PATH`에 브라우저 실행 파일의 절대 경로를 지정하세요.
 - `apps/cli`와 `apps/web`이 동일한 `packages/core` 엔진과 `packages/reports` 출력기를 씁니다. 브라우저판은 내장 워커에서 파일을 읽습니다. [보고서 계약](contracts/README.md)과 [실행 결과](verification/README.md)를 확인하세요.

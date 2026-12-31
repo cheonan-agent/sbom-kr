@@ -2,9 +2,9 @@
 
 Check an SBOM for missing fields and sensitive data before sending it to a customer. Generate a Korean follow-up note for each team. Your file stays on your device.
 
-[**Try the v0.2.0 web demo**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 release**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [Offline ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [한국어](README.md)
+[**Try the v0.3.0 web demo**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 release**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [v0.2.0 offline ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [한국어](README.md)
 
-[Preview CISA 2026 and profile comparison in v0.3.0](#development-preview)
+[Check against CISA 2026 and compare profiles](#cisa-2026-and-profile-comparison)
 
 ## Try it in 30 seconds
 
@@ -33,7 +33,7 @@ sbom-kr check sbom.json
 
 Add `--out review-01` to write `report.json` and `request.md` to a new directory. Existing directories are refused. Exit 0 means no blocking rules, 1 means at least one blocking finding, 2 means an input, execution, or output error. Human review may still be required after exit 0.
 
-For offline use, extract the [release ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) and open `dist/sbom-kr.html` in Chrome or Edge. The following examples run from the root of the extracted ZIP or the repository.
+For offline use, extract the [main ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) or the [v0.2.0 release ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) and open `dist/sbom-kr.html` in Chrome or Edge. The following examples run from the root of the extracted ZIP or the repository.
 
 ```sh
 node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile base --json
@@ -48,9 +48,11 @@ Try **GitHub 실측 표본 · Express** and switch from the default to the medic
 
 The stable release includes `base`, `skt-example` and `skai-2026`. The latter two illustrate selected requirements from a Korean supplier guide and a single commercial procurement document. This project is independent. It cannot certify compliance, prove binary completeness, or find all secrets or vulnerabilities.
 
-## Development preview
+## CISA 2026 and profile comparison
 
-**v0.3.0** compares one file across four profiles. GitHub Pages and the installation command above still use stable v0.2.0. Run the bundled CLI from the root of the development tree.
+Select **CISA 2026** in the [web checker](https://cheonan-agent.github.io/sbom-kr/) to review producers, authorship and other fields. Select **기준별 비교** to compare all four profiles on the same file.
+
+GitHub Pages and `main` use **v0.3.0**. The installation command above installs v0.2.0. To use the comparison CLI, extract the [main ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) and run the bundled CLI from its root.
 
 ```sh
 node dist/cli.mjs demo --compare
@@ -58,7 +60,7 @@ node dist/cli.mjs demo --compare
 
 The missing supplier (`CMP-04`) triggers one warning under `base` and `skt-example` and one blocking finding under `skai-2026`. The CISA profile skips that rule and flags the producer (`CMP-06`) for review on the product and both components.
 
-- **Web** — Open the bundled `dist/sbom-kr.html` and select **기준별 비교 → 차이만 보기** to see only differences. Select a finding count to inspect the details. [Preview the comparison](verification/comparison.png)
+- **Web** — Select **기준별 비교 → 차이만 보기** to see only differences. Select a finding count to inspect the details. [Preview the comparison](verification/comparison.png)
 - **CLI** — Exit `0` means no profile blocked the file. Exit `1` means at least one did. Exit `2` means an input, execution or output error. The demo returns `1` because of the procurement example.
 
 Check the Express fixture with CISA alone, then save a four-profile comparison in a new directory.
@@ -78,8 +80,8 @@ The unofficial [CISA 2026 v2.1 field mapping](docs/cisa-2026.md) covers 17 data 
 
 Version 0.2.0 reads Trivy’s CycloneDX 1.7 output and [distinguishes npm lockfile records from components](docs/rules.md#잠금-파일은-언제-제외하나요). All 10 original files now finish the default check with exit code 0, up from 4 in 0.1.1. Review supplier information and compare the inventory with the shipped build before sharing.
 
-[Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [Release checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/SHA256SUMS)
+[Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [v0.2.0 checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/SHA256SUMS)
 
-After installing dependencies, run `npm test` to typecheck, build and run the Node tests. Run `npm run test:web` with Chrome or Edge installed. Set `CHROME_PATH` if necessary. Both suites in the v0.3.0 preview check the ten original SBOMs across all four profiles and require `tar.exe` on Windows or `unzip` elsewhere. See the [regression results CSV](experiments/generators/results/checks-0.3.0.csv). Run `npm run bench` for a synthetic 5,000-component benchmark.
+After installing dependencies, run `npm test` to typecheck, build and run the Node tests. Run `npm run test:web` with Chrome or Edge installed. Set `CHROME_PATH` if necessary. Both suites in v0.3.0 check the ten original SBOMs across all four profiles and require `tar.exe` on Windows or `unzip` elsewhere. See the [regression results CSV](experiments/generators/results/checks-0.3.0.csv). Run `npm run bench` for a synthetic 5,000-component benchmark.
 
 Do not submit real customer data in issues. Use synthetic examples. Project code is licensed under [Apache-2.0](LICENSE). Bundled packageurl-js uses MIT. The test fixture derives from a public GitHub export marked CC0-1.0 with contact details replaced.

@@ -1,6 +1,6 @@
 # 변경 이력
 
-## 0.3.0 · 개발 중
+## 0.3.0 · GitHub Pages 웹 배포 · 2026-12-31
 
 - [CISA 2026](docs/cisa-2026.md) 참고 기준을 추가했습니다. 작성자, 생성 단계, 개정 번호, 서명, 생산자, 식별자, 의존 관계를 확인합니다. CISA 전용 규칙 7개는 검토 대상으로 표시합니다.
 - 웹의 **기준별 비교**와 CLI의 `compare`로 네 가지 기준의 결과를 한 번에 볼 수 있습니다. CLI에서는 [비교 JSON](contracts/comparison.schema.json)과 Markdown 표도 저장합니다.
