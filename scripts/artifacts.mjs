@@ -11,7 +11,9 @@ if(libs.length!==1||libs[0][0]!=='node_modules/packageurl-js') {
 const library=libs[0][1]
 if(!library.integrity.startsWith('sha512-')) throw new Error('Check the package integrity algorithm')
 const ref='pkg:npm/packageurl-js@'+library.version
-const stamp=process.env.SOURCE_DATE_EPOCH ? new Date(Number(process.env.SOURCE_DATE_EPOCH)*1000) : new Date()
+// Whole seconds, so that CI can rebuild the same bytes from the recorded time.
+const seconds=process.env.SOURCE_DATE_EPOCH||Math.floor(Date.now()/1000)
+const stamp=new Date(Math.round(seconds*1000))
 const bom={
   bomFormat:'CycloneDX',specVersion:'1.6',version:1,
   metadata:{timestamp:stamp.toISOString(),component:{type:'application','bom-ref':'sbom-kr',name:root.name,version:root.version,licenses:[{license:{id:root.license}}]},

@@ -27,7 +27,11 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __commonJS = (cb, mod) => function __require() {
-  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -79,10 +83,10 @@ var require_decode = __commonJS({
   "node_modules/packageurl-js/src/decode.js"(exports, module) {
     "use strict";
     var { PurlError } = require_error();
-    var { decodeURIComponent } = globalThis;
+    var { decodeURIComponent: decodeURIComponent2 } = globalThis;
     function decodePurlComponent(comp, encodedURIComponent) {
       try {
-        return decodeURIComponent(encodedURIComponent);
+        return decodeURIComponent2(encodedURIComponent);
       } catch {
       }
       throw new PurlError(`unable to decode "${comp}" component`);
@@ -1679,10 +1683,17 @@ function safeLocation(path) {
   }
   return safe.length ? "/" + safe.join("/") : "";
 }
-var EMAIL = /(?:^|[^a-z0-9._+%-])[a-z0-9_%+-][a-z0-9._+%-]{0,63}@(?:[a-z0-9][a-z0-9-]{0,62}\.){1,32}[a-z]{2,63}(?![a-z0-9-]|\.[a-z0-9])/i;
-var HOME = /(?:^|[\s"'(=:;,]|file:\/\/)(?:[a-z]:[\\/]users[\\/]|\/(?:home|users)\/)[^\\/\s]+/i;
+var EMAIL = /(?:^|[^a-z0-9._+%-])(?!git@[\w.-]+:[^\s@])[a-z0-9_%+-][a-z0-9._+%-]{0,63}@(?:[a-z0-9][a-z0-9-]{0,62}\.){1,32}[a-z]{2,63}(?![a-z0-9-]|\.[a-z0-9])/i;
+var HOME = /(?:^|[\s"'(=:;,@]|file:\/\/)(?:[a-z]:[\\/]+users[\\/]+|(?:(?:\/(?:mnt|cygdrive))?\/[a-z])?\/(?:home|users)\/)[^\\/\s]+/i;
 var INTERNAL = /[a-z0-9]\.(?:internal|local)(?![a-z0-9_-]|\.[a-z0-9_-])/i;
 var PRIVATE_IP = /(?:^|[^a-z0-9_.-])((?:10|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)(?:\.\d{1,3}){2,3})(?![a-z0-9_-]|\.\d)/gi;
+var USERINFO = /(?<![a-z])[a-z][a-z0-9+.-]{0,31}:\/\/([^\s<>"/?#\\]*)@/gi;
+var TOKEN = /(?:^|[_-])(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{20}/i;
+var PURL_VERSION = /^(pkg:[a-z][\w.+-]*\/[^\s?#:]+)@(?![^\s?#:@/]*%(?:2f|5c))[^\s?#:@/]+(?=[?#]|$)/i;
+function decoded(text) {
+  if (!/%[0-7][0-9a-f]/i.test(text)) return text;
+  return text.replace(/&/g, " ").replace(/(?:%[0-7][0-9a-f]){1,64}/gi, decodeURIComponent);
+}
 function privateAddress(text) {
   if (INTERNAL.test(text)) return true;
   for (const match of text.matchAll(PRIVATE_IP)) {
@@ -1691,24 +1702,26 @@ function privateAddress(text) {
   }
   return false;
 }
-function contactFlags(text) {
+function contactFlags(text, nested = false) {
   let start = 0;
   let email = false;
   let credential = false;
-  for (const match of text.matchAll(/\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s<>"/?#\\]+/gi)) {
-    if (!match[0].includes("@")) continue;
-    email ||= EMAIL.test(text.slice(start, match.index));
-    start = match.index + match[0].length;
-    if (!credential) {
-      try {
-        const url = new URL(match[0]);
-        credential = Boolean(url.username && url.password);
-      } catch {
-        credential = /:\/\/[^:@]+:[^@]+@/.test(match[0]);
-      }
-    }
+  function outside(end) {
+    const part = text.slice(start, end);
+    email ||= EMAIL.test(part);
+    const plain = nested ? part : decoded(part);
+    if (plain === part) return;
+    const inner = contactFlags(plain, true);
+    email ||= inner.email;
+    credential ||= inner.credential;
   }
-  return { credential, email: email || EMAIL.test(text.slice(start)) };
+  for (const match of text.matchAll(USERINFO)) {
+    outside(match.index);
+    start = match.index + match[0].length;
+    credential ||= /:./.test(match[1]) || TOKEN.test(match[1]);
+  }
+  outside();
+  return { credential, email };
 }
 function inspectPrivacy(doc) {
   const flags = [];
@@ -1724,15 +1737,16 @@ function inspectPrivacy(doc) {
     });
   }
   function check2(value, location, key) {
-    if (value.startsWith("pkg:")) value = value.replace(/^pkg:[a-z][\w.+-]*\/[^\s?#:]+(?=[?#]|$)/i, "");
-    if (value.includes("@") && !/^git@[\w.-]+:[^\s@]+$/i.test(value)) {
+    if (value.startsWith("pkg:")) value = value.replace(PURL_VERSION, "$1");
+    const plain = decoded(value);
+    if (plain.includes("@")) {
       const { credential, email } = contactFlags(value);
       if (credential) add(location, "SHR-01", "embedded_credential");
       if (email) add(location, "SHR-03", "email");
     }
-    if ((value.includes("/") || value.includes("\\")) && HOME.test(value)) {
+    if ((plain.includes("/") || plain.includes("\\")) && HOME.test(plain)) {
       add(location, "SHR-02", "home_path");
-    } else if (value.includes(".") && !(["version", "versionInfo"].includes(key) && /^\d+(\.\d+){3}$/.test(value)) && privateAddress(value)) {
+    } else if (plain.includes(".") && !(["version", "versionInfo"].includes(key) && /^\d+(\.\d+){3}$/.test(plain)) && privateAddress(plain)) {
       add(location, "SHR-02", "private_host");
     }
   }
@@ -1755,8 +1769,8 @@ function inspectPrivacy(doc) {
 }
 
 // packages/core/src/index.ts
-var VERSION = "0.1.0";
-var POLICY_VERSION = "0.1.0";
+var VERSION = "0.1.1";
+var POLICY_VERSION = "0.1.1";
 var errors = {
   SIZE: "파일 크기가 10 MiB를 초과했습니다.",
   UTF8: "UTF-8 인코딩으로 다시 저장하세요.",

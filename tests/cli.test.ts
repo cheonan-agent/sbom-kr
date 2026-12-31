@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { Report } from '../packages/core/src/types.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const cli = join(root, 'dist', 'cli.mjs')
@@ -37,7 +38,7 @@ function invoke(code: number, ...args: string[]) {
 test('Korean CLI help and version are usable without input', () => {
   assert.match(invoke(0, '-h').stdout, /사용|도움말/)
   assert.match(invoke(0, '--help').stdout, /check.*로컬/)
-  assert.equal(invoke(0, '--version').stdout.trim(), '0.1.0')
+  assert.equal(invoke(0, '--version').stdout.trim(), '0.1.1')
 })
 
 test('demo and check return 0 for warnings and 1 for blocking findings', () => {
@@ -50,6 +51,16 @@ test('demo and check return 0 for warnings and 1 for blocking findings', () => {
     assert.equal(demo.stdout, check.stdout)
   }
   assert.match(invoke(0, 'demo').stdout, /[가-힣]/)
+})
+
+test('a credential in a canonical purl qualifier blocks the file without being echoed', t => {
+  const file = join(sandbox(t), 'sbom.json')
+  const doc = JSON.parse(readFileSync(join(inputs, 'supplier.cdx.json'), 'utf8'))
+  doc.components[0].purl += '?vcs_url=' + encodeURIComponent('git+https://name:PRIVATE_MARKER@example.org/lib.git')
+  writeFileSync(file, JSON.stringify(doc))
+  const report: Report = JSON.parse(invoke(1, 'check', file, '--json').stdout)
+  assert.deepEqual(report.findings.filter(f => f.level === 'block').map(f => [f.id, f.locations]),
+    [['SHR-01', ['/components/0/purl']]])
 })
 
 test('new output directory contains a redacted report and a request without changing the input', t => {

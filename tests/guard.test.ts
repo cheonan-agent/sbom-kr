@@ -92,9 +92,41 @@ test('embedded credentials block while internal hosts warn, without a password/e
   assert.equal(inspectPrivacy({ purl: 'pkg:npm/foo@next.release?url=https://example.local/' })[0]?.id, 'SHR-02')
 })
 
+test('credentials block without a user name, as a token, and in percent-encoded purl qualifiers', () => {
+  const token = 'ghp_' + 'a1B2c3'.repeat(6)
+  const secret = 'git+https://name:PRIVATE_MARKER@example.org/lib.git'
+  for (const url of [
+    'pkg:npm/lib@1.0.0?vcs_url=' + encodeURIComponent(secret),
+    'pkg:npm/lib@1.0.0?download_url=' + encodeURIComponent('https://git@example.org/a') + '&vcs_url=' + encodeURIComponent(secret),
+    'pkg:npm/lib@1.0.0?vcs_url=git+https://name:PRIVATE_MARKER%40example.org/lib.git',
+    'pkg:npm/lib@' + encodeURIComponent(secret), 'pkg:npm/lib@' + encodeURIComponent(secret).replace(/%3A/g, ':') + '?type=git',
+    'redis://:PRIVATE_MARKER@cache.example.org:6379/0', 'https://' + token + '@example.org/lib.git',
+    'https://' + token + ':@example.org/lib.git', 'https://name:PRIVATE%2FMARKER@example.org/lib.git',
+    'https://name:PRIVATE&MARKER@example.org/?q=%20', 'BASE_https://name:PRIVATE_MARKER@example.org/',
+    'https://example.org,https://name:PRIVATE_MARKER@example.org/',
+  ]) assert.deepEqual(inspectPrivacy({ url }).map(f => [f.id, f.level]), [['SHR-01', 'block']])
+})
+
+test('plain user names and Git remotes are not credentials or mailboxes, also when encoded', () => {
+  for (const url of [
+    'https://name@example.org/lib.git', 'https://name:@example.org/lib.git',
+    'https://build-server-for-production@example.org/lib.git',
+    'pkg:npm/lib@1.0.0?vcs_url=' + encodeURIComponent('git+ssh://git@example.org/lib.git'),
+    'pkg:npm/lib@1.0.0?vcs_url=' + encodeURIComponent('git@example.org:org/lib.git'),
+  ]) assert.deepEqual(inspectPrivacy({ url }), [])
+  for (const url of ['https://example.org/?contact=person%40example.org', 'https%3A%2F%2Fexample.org,person@example.org']) {
+    assert.deepEqual(inspectPrivacy({ url }).map(f => f.id), ['SHR-03'])
+  }
+})
+
 test('home paths, RFC1918 addresses and local hostnames are classified once per rule per string', () => {
-  const paths = ['C:\\Users\\example\\Desktop', 'D:/Users/example/dev', '/home/example/dir', 'file:///Users/me/sample']
-  const hosts = ['10.0.0.1', '172.16.0.1', '172.31.0.1:99', '192.168.0.1', 'example.LOCAL', 'https://pkg.internal']
+  const paths = ['C:\\Users\\example\\Desktop', 'D:/Users/example/dev', '/home/example/dir', 'file:///Users/me/sample',
+    'C:\\\\Users\\\\example\\\\dev', '/mnt/c/Users/example/dev', '/c/Users/example/dev',
+    'pkg:generic/lib@1.0.0?download_url=' + encodeURIComponent('file:///home/example/lib.tgz'),
+    'pkg:npm/lib@' + encodeURIComponent('/home/example/lib'), 'pkg:npm/lib@' + encodeURIComponent('C:\\Users\\example\\lib')]
+  const hosts = ['10.0.0.1', '172.16.0.1', '172.31.0.1:99', '192.168.0.1', 'example.LOCAL', 'https://pkg.internal',
+    'pkg:golang/git.example.internal/team/lib@v1.0.0', 'pkg:golang/10.1.2.3/team/lib@v1.0.0',
+    'pkg:generic/lib@1.0.0?download_url=' + encodeURIComponent('http://10.1.2.3/lib.tgz')]
   for (const path of paths) assert.equal(inspectPrivacy({ name: path })[0]?.reason, 'home_path')
   for (const host of hosts) assert.equal(inspectPrivacy({ name: host })[0]?.reason, 'private_host')
   assert.equal(inspectPrivacy({ description: hosts.join(' ') + ' /home/user' }).length, 1)

@@ -4,7 +4,7 @@ Review an SBOM before sending it to a customer. Find missing fields, review poss
 
 [Korean](README.md) · [Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md)
 
-**0.1.0 preview.** [Open the web checker](https://cheonan-agent.github.io/sbom-kr/) or [download the ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) and open `dist/sbom-kr.html` offline in Chrome or Edge. Choose the Express sample or drop a local SPDX 2.3 or CycloneDX 1.6 JSON file. GitHub Pages serves the app. The selected file stays in the browser. The UI and follow-up notes are in Korean.
+**0.1.1 preview.** [Open the web checker](https://cheonan-agent.github.io/sbom-kr/) or [download the ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) and open `dist/sbom-kr.html` offline in Chrome or Edge. Choose the Express sample or drop a local SPDX 2.3 or CycloneDX 1.6 JSON file. GitHub Pages serves the app. The selected file stays in the browser. The UI and follow-up notes are in Korean.
 
 ```sh
 node dist/cli.mjs demo
@@ -12,7 +12,7 @@ node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile base --jso
 node dist/cli.mjs check contracts/inputs/supplier.cdx.json --profile skt-example --out new-report
 ```
 
-The bundled CLI requires Node.js 22.18 or later. A new output directory contains `report.json` and `request.md`. Existing directories are refused. Exit 0 means no blocking rules, 1 means at least one blocking finding, 2 means an input, execution, or output error. Human review may still be required after exit 0.
+The bundled CLI requires Node.js 22.22.2 or later (24.14.1 or later on the 24.x line). A new output directory contains `report.json` and `request.md`. Existing directories are refused. Exit 0 means no blocking rules, 1 means at least one blocking finding, 2 means an input, execution, or output error. Human review may still be required after exit 0.
 
 The three profiles are `base`, `skt-example` and `skai-2026`. The latter two illustrate selected requirements from a Korean supplier guide and a single commercial procurement document. This project is independent. It cannot certify compliance, prove binary completeness, or find all secrets or vulnerabilities.
 

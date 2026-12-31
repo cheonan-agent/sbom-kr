@@ -21,7 +21,13 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      # dist is downloaded and run directly, so it must be exactly what the source builds.
+      - name: Reuse the build time recorded in dist
+        shell: bash
+        run: node -p "'SOURCE_DATE_EPOCH=' + Date.parse(require('./dist/runtime.cdx.json').metadata.timestamp) / 1000" >> "$GITHUB_ENV"
       - run: npm test
+      - name: Compare the committed dist with the build
+        run: git diff --exit-code --stat -- dist
       - run: npm run test:web
       - run: node dist/cli.mjs check dist/runtime.cdx.json --json
       - name: Prepare only the tested HTML for Pages

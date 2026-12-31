@@ -4,6 +4,8 @@
 
 [실행 안내](../README.md) · [웹 화면](review.png) · [GitHub UI 입력 결과](express-ui.report.json) · [보완 요청서 예시](express-ui.request.md)
 
+> 아래 수치와 파일은 0.1.0의 기록이다. 0.1.1로 재현 표본을 다시 검사한 결과는 엔진·정책 버전 표기를 빼고 같으며, `npm test`의 시험 수는 42개로 늘었다. 0.1.1의 변경 이유와 확인 방법은 [보안 감사 기록](security-audit.md)에 있다.
+
 ## GitHub에서 두 번 내보내기
 
 [Express 공개 저장소의 의존성 그래프](https://github.com/expressjs/express/network/dependencies)에서 **Export SBOM → Download SBOM**으로 파일을 받았다. 별도의 [비동기 REST 내보내기](https://docs.github.com/en/rest/dependency-graph/sboms)에서도 생성 완료 후 JSON을 내려받았다. 두 파일 모두 래퍼 없는 SPDX 2.3 문서로, 예제 응답을 복사한 자료가 아니다.

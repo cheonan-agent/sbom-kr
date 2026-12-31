@@ -22,10 +22,26 @@ export function safeLocation(path: string): string {
 }
 
 // Deliberately conservative heuristics, not a complete secret or mailbox parser.
-const EMAIL = /(?:^|[^a-z0-9._+%-])[a-z0-9_%+-][a-z0-9._+%-]{0,63}@(?:[a-z0-9][a-z0-9-]{0,62}\.){1,32}[a-z]{2,63}(?![a-z0-9-]|\.[a-z0-9])/i
-const HOME = /(?:^|[\s"'(=:;,]|file:\/\/)(?:[a-z]:[\\/]users[\\/]|\/(?:home|users)\/)[^\\/\s]+/i
+// An SCP-style Git remote such as git@host:path is not a mailbox.
+const EMAIL = /(?:^|[^a-z0-9._+%-])(?!git@[\w.-]+:[^\s@])[a-z0-9_%+-][a-z0-9._+%-]{0,63}@(?:[a-z0-9][a-z0-9-]{0,62}\.){1,32}[a-z]{2,63}(?![a-z0-9-]|\.[a-z0-9])/i
+// Drive paths can have doubled separators or a mount prefix, as in /mnt/c/Users.
+const HOME = /(?:^|[\s"'(=:;,@]|file:\/\/)(?:[a-z]:[\\/]+users[\\/]+|(?:(?:\/(?:mnt|cygdrive))?\/[a-z])?\/(?:home|users)\/)[^\\/\s]+/i
 const INTERNAL = /[a-z0-9]\.(?:internal|local)(?![a-z0-9_-]|\.[a-z0-9_-])/i
 const PRIVATE_IP = /(?:^|[^a-z0-9_.-])((?:10|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)(?:\.\d{1,3}){2,3})(?![a-z0-9_-]|\.\d)/gi
+// As in the URL standard, the last @ of an authority ends the user information.
+const USERINFO = /(?<![a-z])[a-z][a-z0-9+.-]{0,31}:\/\/([^\s<>"/?#\\]*)@/gi
+// Some services accept an access token as the user name, without a password.
+const TOKEN = /(?:^|[_-])(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{20}/i
+// A version with a slash or backslash, also encoded, is a URL or a path to check.
+const PURL_VERSION = /^(pkg:[a-z][\w.+-]*\/[^\s?#:]+)@(?![^\s?#:@/]*%(?:2f|5c))[^\s?#:@/]+(?=[?#]|$)/i
+
+// Purl qualifiers and query strings hold percent-encoded URLs. An unencoded &
+// ends one value: replace it before an encoded & can be mistaken for it.
+function decoded(text: string): string {
+  if (!/%[0-7][0-9a-f]/i.test(text)) return text
+  // Decoding runs of ASCII escapes cannot fail and avoids a call per character.
+  return text.replace(/&/g, ' ').replace(/(?:%[0-7][0-9a-f]){1,64}/gi, decodeURIComponent)
+}
 
 function privateAddress(text: string): boolean {
   if (INTERNAL.test(text)) return true
@@ -38,27 +54,30 @@ function privateAddress(text: string): boolean {
   return false
 }
 
-function contactFlags(text: string): { credential: boolean; email: boolean } {
-  // Exclude URL authority sections from email detection. A URL password must
-  // never be reported as someone's email. URL parsing performs no network I/O.
+function contactFlags(text: string, nested = false): { credential: boolean; email: boolean } {
+  // Exclude URL user information from email detection. A URL password must
+  // never be reported as someone's email.
   let start = 0
   let email = false
   let credential = false
-  for (const match of text.matchAll(/\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s<>"/?#\\]+/gi)) {
-    if (!match[0].includes('@')) continue
-    email ||= EMAIL.test(text.slice(start, match.index))
-    start = match.index + match[0].length
-    if (!credential) {
-      try {
-        const url = new URL(match[0])
-        credential = Boolean(url.username && url.password)
-      } catch {
-        // Malformed URLs can still contain a literal user/password pair.
-        credential = /:\/\/[^:@]+:[^@]+@/.test(match[0])
-      }
-    }
+  function outside(end?: number): void {
+    const part = text.slice(start, end)
+    // Decoding can join a mailbox to the URL before it, so read both forms.
+    email ||= EMAIL.test(part)
+    const plain = nested ? part : decoded(part)
+    if (plain === part) return
+    const inner = contactFlags(plain, true)
+    email ||= inner.email
+    credential ||= inner.credential
   }
-  return { credential, email: email || EMAIL.test(text.slice(start)) }
+  for (const match of text.matchAll(USERINFO)) {
+    outside(match.index)
+    start = match.index + match[0].length
+    // The user name may be empty. Only the first colon separates the password.
+    credential ||= /:./.test(match[1]) || TOKEN.test(match[1])
+  }
+  outside()
+  return { credential, email }
 }
 
 export function inspectPrivacy(doc: Doc): Flag[] {
@@ -71,18 +90,19 @@ export function inspectPrivacy(doc: Doc): Flag[] {
     })
   }
   function check(value: string, location: string, key: string): void {
-    // PURL versions and SCP-style Git remotes use @ for a non-email purpose.
-    // Preserve qualifiers and fragments: these may contain repository URLs.
-    if (value.startsWith('pkg:')) value = value.replace(/^pkg:[a-z][\w.+-]*\/[^\s?#:]+(?=[?#]|$)/i, '')
-    if (value.includes('@') && !/^git@[\w.-]+:[^\s@]+$/i.test(value)) {
+    // A purl version also follows an @ and can look like a mail domain or an
+    // address. Keep the rest: a Go namespace is a host, qualifiers hold URLs.
+    if (value.startsWith('pkg:')) value = value.replace(PURL_VERSION, '$1')
+    const plain = decoded(value)
+    if (plain.includes('@')) {
       const { credential, email } = contactFlags(value)
       if (credential) add(location, 'SHR-01', 'embedded_credential')
       if (email) add(location, 'SHR-03', 'email')
     }
-    if ((value.includes('/') || value.includes('\\')) && HOME.test(value)) {
+    if ((plain.includes('/') || plain.includes('\\')) && HOME.test(plain)) {
       add(location, 'SHR-02', 'home_path')
-    } else if (value.includes('.') && !(['version', 'versionInfo'].includes(key) && /^\d+(\.\d+){3}$/.test(value)) &&
-               privateAddress(value)) {
+    } else if (plain.includes('.') && !(['version', 'versionInfo'].includes(key) && /^\d+(\.\d+){3}$/.test(plain)) &&
+               privateAddress(plain)) {
       add(location, 'SHR-02', 'private_host')
     }
   }

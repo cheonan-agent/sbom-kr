@@ -3,8 +3,8 @@ import { parseInput } from './input.ts'
 import { inspectPrivacy, safeLocation } from './privacy.ts'
 import { RULES, PROFILES, InputError, type Flag, type Finding, type Profile, type Report } from './types.ts'
 
-export const VERSION = '0.1.0'
-export const POLICY_VERSION = '0.1.0'
+export const VERSION = '0.1.1'
+export const POLICY_VERSION = '0.1.1'
 
 const errors: Record<string, string> = {
   SIZE:'파일 크기가 10 MiB를 초과했습니다.', UTF8:'UTF-8 인코딩으로 다시 저장하세요.',

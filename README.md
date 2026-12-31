@@ -15,11 +15,11 @@
 
 ![Express 공개 저장소의 GitHub 내보내기 파일 검사 결과](verification/review.png)
 
-**0.1.0 미리보기** · 입력은 SPDX 2.3 JSON과 CycloneDX 1.6 JSON입니다. 구형 `sbom` 래퍼도 읽습니다. 웹 버전은 GitHub Pages에서 화면을 불러오고, 선택한 파일은 브라우저 안에서만 검사합니다. 사내 자료에는 [보안 안내](SECURITY.md)를 먼저 확인하세요. 예제 2개는 합성 자료이며 Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [검사용 파일](fixtures/express.redacted.spdx.json)입니다.
+**0.1.1 미리보기** · 입력은 SPDX 2.3 JSON과 CycloneDX 1.6 JSON입니다. 구형 `sbom` 래퍼도 읽습니다. 웹 버전은 GitHub Pages에서 화면을 불러오고, 선택한 파일은 브라우저 안에서만 검사합니다. 사내 자료에는 [보안 안내](SECURITY.md)를 먼저 확인하세요. 예제 2개는 합성 자료이며 Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [검사용 파일](fixtures/express.redacted.spdx.json)입니다.
 
 ## CLI로 검사하기
 
-배포 묶음의 최상위 폴더에서 Node.js 22.18 이상을 사용합니다. 미리 빌드한 `dist/cli.mjs`는 패키지를 추가로 설치하지 않고 실행할 수 있습니다.
+배포 묶음의 최상위 폴더에서 Node.js 22.22.2 이상(24.x는 24.14.1 이상)을 사용합니다. 미리 빌드한 `dist/cli.mjs`는 패키지를 추가로 설치하지 않고 실행할 수 있습니다.
 
 ```sh
 node dist/cli.mjs demo
@@ -41,7 +41,7 @@ node dist/cli.mjs check contracts/inputs/supplier.cdx.json --profile skai-2026 -
 ## 무엇을 확인하나요?
 
 - 최상위 제품과 부품을 구분하고 버전, PURL, 공급자, 라이선스, 해시와 참조를 점검합니다.
-- URL 사용자 정보, 내부 주소, 사용자 홈 경로, 이메일 **후보**를 찾습니다. 저작권자 연락처처럼 유지해야 할 수 있는 정보는 사람이 검토합니다.
+- URL에 든 비밀번호와 토큰, 내부 주소, 사용자 홈 경로, 이메일 **후보**를 찾습니다. 저작권자 연락처처럼 유지해야 할 수 있는 정보는 사람이 검토합니다.
 - 배포본과의 일치, 직접·전이 의존성 수집 범위 등은 별도 증빙이 필요합니다. 라이선스 허용 여부, CVE 조회, 원본 무결성과 전체 표준 규격 적합성은 검사하지 않습니다.
 - 대표 위치를 지적 그룹별 최대 10개까지 제공합니다. 실제 필드 값과 사용자의 파일명은 보고서에 넣지 않습니다. 보고서도 반출 전에 검토하세요.
 - 최대 10 MiB, 패키지·부품 1만 개, 관계 5만 개, 깊이 64까지 지원합니다. [입력 제한과 집계 방법](docs/rules.md)을 참고하세요.
@@ -58,7 +58,7 @@ npm run bench
 ```
 
 - `npm test`는 타입 검사와 빌드 후 Node 내장 테스트를 실행합니다. `npm run build`로 배포 파일만 만들 수도 있습니다.
-- [GitHub Actions](https://github.com/cheonan-agent/sbom-kr/actions/workflows/test.yml)는 Windows와 Linux에서 검사를 실행합니다. `main`에서 두 환경의 검사가 모두 성공하면 빌드한 HTML 한 파일을 GitHub Pages에 배포합니다.
+- [GitHub Actions](https://github.com/cheonan-agent/sbom-kr/actions/workflows/test.yml)는 Windows와 Linux에서 검사를 실행하고, 커밋된 `dist`가 소스의 빌드 결과와 같은지 비교합니다. `main`에서 두 환경의 검사가 모두 성공하면 빌드한 HTML 한 파일을 GitHub Pages에 배포합니다.
 - `npm run test:web`은 설치된 Chrome·Edge·Chromium으로 오프라인 브라우저 검증을 합니다. 기본 경로가 다르면 `CHROME_PATH`에 브라우저 실행 파일의 절대 경로를 지정하세요.
 - `apps/cli`와 `apps/web`이 동일한 `packages/core` 엔진과 `packages/reports` 출력기를 씁니다. 브라우저판은 내장 워커에서 파일을 읽습니다. [보고서 계약](contracts/README.md)과 [실행 결과](verification/README.md)를 확인하세요.
 - `dist/runtime.cdx.json`은 잠금 파일에 기록된 런타임 패키지와 npm 배포 파일의 해시를 포함합니다. 개발 도구와 사용자의 Node.js·브라우저는 제외됩니다. `dist/SHA256SUMS`는 해당 빌드의 배포 파일 체크섬입니다. 빌드 시각을 재현하려면 `SOURCE_DATE_EPOCH`를 같은 Unix 초로 지정하세요.
