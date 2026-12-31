@@ -1,44 +1,41 @@
 # sbom-kr
 
-SBOM을 고객사에 보내기 전에 빠진 정보와 외부에 노출될 수 있는 값을 찾고, 담당자별 **한국어 보완 요청서**를 만듭니다. 파일은 내 기기에서만 검사합니다.
+SBOM을 보내기 전에 **CISA 2026 등 네 가지 기준**으로 보완할 항목을 비교하고, 담당자별 한국어 요청서를 만듭니다. 파일은 내 기기에서만 처리합니다.
 
-[**웹에서 바로 검사 · v0.3.0**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 릴리스**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [v0.2.0 오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [English](README.en.md)
-
-[CISA 2026 검사와 기준별 비교 사용하기](#cisa-2026과-기준별-비교)
+[**웹에서 예제 열기**](https://cheonan-agent.github.io/sbom-kr/) · [v0.3.0 릴리스](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.3.0) · [오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.0/sbom-kr-0.3.0.zip) · [English](README.en.md)
 
 ## 30초 만에 써 보기
 
-1. [웹 검사기](https://cheonan-agent.github.io/sbom-kr/)를 열면 **납품용** 예제의 검사 결과가 바로 나옵니다. 내 파일은 필요 없습니다.
-2. **의료기기 입찰 예시**를 선택하세요. **부품별 공급자** 누락 1건이 ‘기재 검토’에서 ‘필수 보완’으로 바뀝니다.
-3. **보완 요청서**를 열고 **전달 대상**에서 **공급사**를 고르면 공급사에 보낼 문구와 누락 위치가 나옵니다.
+1. [웹 검사기](https://cheonan-agent.github.io/sbom-kr/)를 여세요. 설치나 파일 준비 없이 **납품용** 예제가 바로 열립니다.
+2. **CISA 2026**을 선택하세요. `CMP-06` 부품 생산자 항목에 **미기재 2건**과 **생산자 확인 필요 1건**이 나옵니다.
+3. **기준별 비교**를 누르고 **차이만 보기**를 켜세요. `CMP-04` 공급자 누락 1건은 **의료기기 입찰 예시**에서만 필수 보완으로 표시됩니다.
+
+비교표에서 `CMP-06` 행의 **검토 3건**을 누르면 생산자 정보가 필요한 위치가 열립니다. [비교 화면 보기](verification/comparison.png)
 
 ### GitHub 로그인 없이 CLI 설치
 
-[지원하는 Node.js](#cli로-검사하기)와 npm이 있다면 두 줄을 그대로 실행하세요. 첫 줄은 v0.2.0을 전역에 설치하고, 둘째 줄은 웹과 같은 납품용 예제로 **기본 점검**을 실행합니다.
+[지원하는 Node.js](#cli로-검사하기)와 npm이 있다면 아래 세 줄로 v0.3.0을 전역에 설치하고 같은 예제를 실행할 수 있습니다.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-cli-0.2.0.tgz
-sbom-kr demo
+npm install -g --ignore-scripts https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.0/sbom-kr-cli-0.3.0.tgz
+sbom-kr demo --profile cisa-2026
+sbom-kr demo --compare
 ```
 
-두 번째 부품의 공급자 정보가 빠졌다는 결과가 나옵니다.
-
-```text
-[기재 검토] CMP-04 부품별 공급자 · 미기재 1건
-  /components/1/supplier
-```
+이 예제에서 CISA 단독 검사는 `0`을 반환합니다. 마지막 비교 명령은 **종료 코드 `1`이 정상**입니다. 의료기기 입찰 예시에서 공급자 누락을 차단하기 때문입니다. [결과 읽는 법](#cisa-2026과-기준별-비교)
 
 ### 내 SBOM 검사하기
 
 [GitHub에서 SBOM을 내려받아](docs/github-export.md) 웹 검사기에 끌어다 놓거나, 아래 `sbom.json`을 실제 파일 경로로 바꿔 실행하세요. SPDX 2.3과 CycloneDX 1.6·1.7 JSON을 지원합니다.
 
 ```sh
-sbom-kr check sbom.json
+sbom-kr check sbom.json --profile cisa-2026
+sbom-kr compare sbom.json --out review-01
 ```
 
-보고서도 저장하려면 `sbom-kr check sbom.json --out review-01`을 실행하세요. 새 폴더에 검사 결과(`report.json`)와 보완 요청서(`request.md`)가 생깁니다. 이미 있는 폴더는 사용할 수 없습니다.
+두 번째 명령은 새 폴더 `review-01`에 비교표(`comparison.md`)와 네 기준의 보고서(`comparison.json`)를 저장합니다. 단일 검사에서 `--out review-02`를 붙이면 `report.json`과 한국어 보완 요청서(`request.md`)가 생깁니다. 저장할 때마다 새 폴더 이름을 지정하세요.
 
-**오프라인에서는** [최신 main ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) 또는 [v0.2.0 릴리스 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip)을 풀고 `dist/sbom-kr.html`을 Chrome이나 Edge로 여세요. [v0.2.0 체크섬](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/SHA256SUMS) · [사내 자료 사용 안내](SECURITY.md)
+**오프라인에서는** [v0.3.0 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.0/sbom-kr-0.3.0.zip)을 풀고 `dist/sbom-kr.html`을 Chrome이나 Edge로 여세요. [체크섬](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.0/SHA256SUMS) · [사내 자료 사용 안내](SECURITY.md)
 
 > **0.1.0 사용자께** · 일부 URL에 포함된 인증정보를 놓치던 문제를 0.1.1에서 고쳤습니다. 외부에 보내기 전에 최신 버전으로 다시 검사하세요. 쿼리 문자열의 토큰 등은 직접 확인해야 합니다. [수정 내용과 한계](verification/security-audit.md)
 
@@ -46,13 +43,11 @@ sbom-kr check sbom.json
 
 웹에서 **GitHub 실측 표본 · Express**를 선택해 보세요. [Express의 GitHub 내보내기 표본](verification/README.md)에는 의존성 57개 중 9개의 라이선스 정보가 빠져 있었고, 부품별 공급자는 한 곳도 적혀 있지 않았습니다. 같은 파일에서 **기본 점검**은 필수 보완 규칙이 0개, **의료기기 입찰 예시**는 2개입니다.
 
-![Express 공개 저장소의 GitHub 내보내기 파일 검사 결과](verification/review.png)
-
 Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [재현용 파일](fixtures/express.redacted.spdx.json)입니다. 다른 두 예제는 합성 자료입니다. 미기재는 파일에 정보가 없다는 뜻입니다. 라이선스 유무와 정확한 공급자는 원본 근거를 대조하세요.
 
 **[Syft · Trivy · cdxgen · BomLens 비교 실험](experiments/generators/README.md)** · 같은 npm 예제의 부품 수가 70개, 69개, 68개, 68개로 달랐지만 네 도구 모두 같은 의존성 68개를 담았습니다. 차이는 앱 자체와 잠금 파일을 따로 기록했는지에 있었습니다.
 
-**v0.2.0**은 Trivy의 CycloneDX 1.7을 읽고 Syft와 Trivy의 `package-lock.json`을 [조건에 따라 부품 집계에서 제외](docs/rules.md#잠금-파일은-언제-제외하나요)합니다. [원본 10개](experiments/generators/npm-inventories.zip) 중 기본 점검에서 차단 없이 검사를 마친 파일이 0.1.1의 4개에서 10개로 늘었습니다.
+sbom-kr은 Trivy의 CycloneDX 1.7을 읽고 Syft와 Trivy의 `package-lock.json`을 [조건에 따라 부품 집계에서 제외](docs/rules.md#잠금-파일은-언제-제외하나요)합니다. [생성 원본 10개](experiments/generators/npm-inventories.zip) 중 기본 점검에서 차단 없이 검사를 마친 파일은 0.1.1에서 4개, [0.3.0에서 10개](experiments/generators/results/checks-0.3.0.csv)였습니다.
 
 [공급자 칸은 어떻게 채울까?](docs/component-supplier.md) · [검사 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md) · [CISA 17개 필드 대응표](docs/cisa-2026.md)
 
@@ -60,7 +55,7 @@ Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [재현
 
 지원하는 Node.js 버전은 22.x 중 22.22.2 이상, 24.x 중 24.14.1 이상, 또는 25.8.2 이상입니다. 경로에 공백이 있으면 따옴표로 감싸세요.
 
-설치한 v0.2.0 CLI에서 같은 예제를 두 기준으로 각각 검사하려면 다음 명령을 실행하세요.
+기본값은 `base`입니다. 납품용 예제를 SKT 공급사와 의료기기 입찰 기준으로 각각 검사해 보세요.
 
 ```sh
 sbom-kr demo --profile skt-example
@@ -72,40 +67,35 @@ sbom-kr demo --profile skai-2026 --json
 | 실행 결과 | 해석 |
 |---|---|
 | 0 | 검사 완료, 차단 조건 없음. 경고와 증빙 확인은 남을 수 있습니다 |
-| 1 | 검사 완료, 선택 기준에 따라 보완할 항목 있음 |
+| 1 | 검사 완료, 하나 이상의 기준에서 차단 항목 발견 |
 | 2 | 검사 또는 저장 실패. 결과를 재사용하지 마세요 |
 
-기본값은 `base`입니다. `skt-example`과 `skai-2026`은 공개된 기업 가이드와 한 민간 입찰의 일부 조건을 참고한 예시입니다. **공식 인증이나 실제 반려 판정은 제공하지 않습니다.** [두 기준 비교](docs/component-supplier.md)에서 근거와 예외를 확인하세요.
+`skt-example`과 `skai-2026`은 공개된 기업 가이드와 한 민간 입찰의 일부 조건을 참고한 예시입니다. **공식 인증이나 실제 반려 판정은 제공하지 않습니다.** [두 기준 비교](docs/component-supplier.md)에서 근거와 예외를 확인하세요.
 
 **ZIP 또는 저장소에서 직접 실행**하려면 최상위 폴더에서 아래 명령을 사용하세요. 별도 설치 없이 동봉된 CLI로 Express 표본을 검사합니다.
-
-```sh
-node dist/cli.mjs check fixtures/express.redacted.spdx.json
-```
-
-## CISA 2026과 기준별 비교
-
-[웹 검사기](https://cheonan-agent.github.io/sbom-kr/)에서 **CISA 2026**을 선택하면 생산자와 작성자 등 보완할 항목을 볼 수 있습니다. **기준별 비교**를 누르면 같은 파일의 네 가지 결과를 한 화면에서 확인할 수 있습니다.
-
-이 기능은 웹과 `main`의 **v0.3.0**에서 사용할 수 있습니다. 위 설치 명령은 v0.2.0용입니다. CLI로 비교하려면 [main ZIP](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip)을 풀고 저장소 루트에서 실행하세요.
-
-```sh
-node dist/cli.mjs demo --compare
-```
-
-납품용 예제에서 `CMP-04`(공급자)는 기본 점검과 SKT 공급사 예시에서 **검토 1건**, 의료기기 입찰 예시에서 **차단 1건**입니다. CISA 2026에서는 이 규칙이 **미적용**입니다. 대신 `CMP-06`(생산자)에서 제품 1개와 부품 2개를 확인하라고 안내합니다.
-
-- **웹**에서 **기준별 비교 → 차이만 보기**를 선택하세요. 지적 건수를 누르면 해당 기준의 상세 결과가 열립니다. [비교 화면 미리 보기](verification/comparison.png)
-- **CLI 종료 코드**는 네 기준 모두 차단이 없으면 `0`, 하나라도 차단하면 `1`, 입력·실행·저장 오류는 `2`입니다. 위 예제는 의료기기 입찰 예시 때문에 `1`로 끝납니다.
-
-다음 두 명령은 Express 표본을 CISA 기준으로만 검사한 뒤, 네 기준의 비교 결과를 새 폴더에 저장합니다.
 
 ```sh
 node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile cisa-2026
 node dist/cli.mjs compare fixtures/express.redacted.spdx.json --out review-express
 ```
 
-`compare`와 `check <파일> --compare`는 같습니다. `--out`은 `comparison.json`과 `comparison.md`를 저장합니다. 표준 출력에 JSON만 받으려면 `--json`을 붙이세요. 비교할 때는 `--profile`을 함께 쓸 수 없습니다.
+## CISA 2026과 기준별 비교
+
+부품을 공급한 회사와 실제 개발한 회사가 다를 수 있습니다. `sbom-kr demo --compare`를 실행하면 각 기준이 [납품용 예제](contracts/inputs/supplier.cdx.json)의 공급자와 생산자를 어떻게 구분하는지 볼 수 있습니다.
+
+| 예제 결과 | 기본 점검 | SKT 공급사 예시 | 의료기기 입찰 예시 | CISA 2026 |
+|---|---|---|---|---|
+| `CMP-04` 공급자 | 검토 1건 | 검토 1건 | 차단 1건 | 미적용 |
+| `CMP-06` 생산자 | 미적용 | 미적용 | 미적용 | 검토 3건 |
+| 종료 코드 | 0 | 0 | 1 | 0 |
+
+**미적용**은 해당 기준에서 그 규칙을 실행하지 않았다는 뜻입니다. CISA 2026은 제품 1개와 부품 2개의 생산자를 확인합니다. 한 부품에는 공급자만 적혀 있어 생산자와 같은지 확인해야 합니다.
+
+웹에서 개별 결과의 **보완 요청서 → 전달 대상 → 공급사**를 선택하면 공급사에 보낼 문구와 원본 위치가 나옵니다.
+
+![납품용 예제에서 네 가지 기준의 차이만 표시한 비교표](verification/comparison.png)
+
+CLI에서 `compare`와 `check <파일> --compare`는 같습니다. 한 기준이라도 차단하면 비교 명령은 `1`을 반환합니다. 표준 출력에 JSON만 받으려면 `--json`을 붙이세요. 비교할 때는 `--profile`을 함께 쓸 수 없습니다.
 
 **검사 범위**는 [CISA 2026 v2.1의 17개 데이터 필드 대응표](docs/cisa-2026.md)를 참고하세요. 생산자, PURL·CPE, 작성자, 생성 단계, 개정 번호, 의존 관계 등의 기재 상태를 점검합니다. 서명은 별도 확인 대상으로 안내하며 서명의 유효성이나 전체 기준 충족 여부는 판정하지 않습니다.
 
@@ -141,16 +131,16 @@ npm run bench
 
 [GitHub Actions](.github/workflows/test.yml)는 Windows와 Linux에서 패키지를 오프라인으로 설치하고 `sbom-kr --version`과 `sbom-kr demo`를 확인합니다. 두 환경의 검사를 모두 통과한 릴리스에서는 Linux에서 검증한 압축 파일을 그대로 GitHub Packages에 `@cheonan-agent/sbom-kr`로 게시합니다.
 
-- 이 워크플로가 있는 커밋에 새 정식 릴리스 태그를 푸시해야 합니다. 태그는 `v`와 루트 `package.json`의 버전을 합친 값이어야 합니다. 예를 들어 버전이 `0.2.0`이면 `v0.2.0`입니다.
+- 이 워크플로가 있는 커밋에 새 정식 릴리스 태그를 푸시해야 합니다. 태그는 `v`와 루트 `package.json`의 버전을 합친 값이어야 합니다. 예를 들어 버전이 `0.3.0`이면 `v0.3.0`입니다.
 - 일반 브랜치 푸시, PR, 수동 실행, 기존 태그 변경·삭제로는 게시되지 않습니다. 게시 작업만 `packages: write` 권한을 사용합니다.
 
 [GitHub Packages](https://github.com/cheonan-agent/sbom-kr/pkgs/npm/sbom-kr)를 쓰는 팀은 [레지스트리 인증](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages) 후 아래 명령으로 설치할 수 있습니다. [맨 위의 공개 릴리스 설치 방법](#github-로그인-없이-cli-설치)에는 이 인증이 필요 없습니다.
 
 ```sh
-npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.2.0
+npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.3.0
 ```
 
-[Windows·Linux에서 게시된 CLI를 설치해 검증한 기록](https://github.com/cheonan-agent/sbom-kr/actions/runs/52918579249)
+[Windows·Linux에서 v0.3.0을 설치해 검증한 기록](https://github.com/cheonan-agent/sbom-kr/actions/runs/52925614109)
 
 ## 자료와 기여
 
