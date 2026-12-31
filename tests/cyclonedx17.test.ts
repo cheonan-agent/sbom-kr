@@ -34,7 +34,8 @@ test('1.7 service tools identify the generator and nested references without inf
   }
   const r = inspect({metadata, dependencies:[{ref:'app', dependsOn:['inner-tool'], provides:['inner-service']}]})
   assert.equal(r.componentCount, 0)
-  assert.deepEqual(r.findings.map(f => f.id), ['EVD-01'])
+  // The usual evidence request must not hide that no component was collected.
+  assert.deepEqual(r.findings.map(f => [f.id, f.state, f.owner]), [['EVD-01','manual','release'],['EVD-01','missing','build']])
 })
 
 test('external VERS constraints call for deployment evidence on every profile', () => {

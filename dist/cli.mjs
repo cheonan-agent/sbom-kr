@@ -1242,8 +1242,8 @@ function object(value) {
 function entries(values = [], parent) {
   return values.map((data, index) => ({ data, path: parent + "/" + index }));
 }
-function npmLockfile(data, spdx) {
-  if (typeof data.name !== "string" || !/(?:^|[\\/])package-lock\.json$/.test(data.name)) return false;
+function fileRecord(data, spdx) {
+  if (typeof data.name !== "string" || !data.name.trim()) return false;
   if (["version", "versionInfo", "versionRange", "purl", "cpe"].some((k) => Object.hasOwn(data, k))) return false;
   if (data.isExternal !== void 0 && data.isExternal !== false) return false;
   if (data.externalRefs !== void 0 && (!Array.isArray(data.externalRefs) || data.externalRefs.length)) return false;
@@ -1252,20 +1252,24 @@ function npmLockfile(data, spdx) {
     const classes = /* @__PURE__ */ new Set();
     const types = /* @__PURE__ */ new Set();
     for (const a of data.annotations) {
-      if (!object(a) || a.annotationType !== "OTHER" || typeof a.annotator !== "string" || !/^Tool: trivy-\d+\.\d+\.\d+$/.test(a.annotator)) continue;
+      if (!object(a) || a.annotationType !== "OTHER" || typeof a.annotator !== "string" || !/^Tool: trivy-\d+\.\d+\.\d+$/.test(a.annotator) || typeof a.comment !== "string") continue;
       if (a.comment === "Class: lang-pkgs") classes.add(a.annotator);
-      if (a.comment === "Type: npm") types.add(a.annotator);
+      if (/^Type: \S/.test(a.comment)) types.add(a.annotator);
     }
     return [...classes].some((tool2) => types.has(tool2));
   }
-  if (data.type === "file") return true;
+  if (data.type === "file") {
+    if (/(?:^|[\\/])package-lock\.json$/.test(data.name)) return true;
+    const declared = ["group", "supplier", "manufacturer", "publisher", "author", "authors", "licenses"];
+    return Array.isArray(data.hashes) && data.hashes.some((h) => object(h) && typeof h.content === "string" && h.content) && !declared.some((k) => Object.hasOwn(data, k));
+  }
   if (data.type !== "application" || !Array.isArray(data.properties)) return false;
-  const has = (key, value) => data.properties.some((p) => object(p) && p.name === "aquasecurity:trivy:" + key && p.value === value);
-  return has("Class", "lang-pkgs") && has("Type", "npm");
+  const has = (key, value) => data.properties.some((p) => object(p) && p.name === "aquasecurity:trivy:" + key && typeof p.value === "string" && value.test(p.value));
+  return has("Class", /^lang-pkgs$/) && has("Type", /\S/);
 }
 function inventory(products, candidates, refs, spdx) {
   const roots = new Set(products);
-  const components = candidates.filter((entry) => roots.has(entry) || !npmLockfile(entry.data, spdx));
+  const components = candidates.filter((entry) => roots.has(entry) || !fileRecord(entry.data, spdx));
   return {
     products,
     components,
@@ -1384,6 +1388,11 @@ function field(value, location) {
   if (value.trim() === "NOASSERTION") return unclear(location, "no_assertion");
   if (value.trim() === "NONE") return unclear(location, "explicit_none");
 }
+function known(value, location) {
+  const issue = field(value, location);
+  if (issue) return issue;
+  if (/^(?:unknown|unspecified|withheld|redacted|n\/a)$/i.test(value.trim())) return unclear(location);
+}
 var rank = { invalid: 3, missing: 2, unknown: 1, manual: 0, flagged: 0 };
 function worst(a, b) {
   return !a || b && rank[b.state] > rank[a.state] ? b : a;
@@ -1404,6 +1413,8 @@ function externalRange(value) {
   const constraints = value.slice(value.indexOf("/") + 1).trim();
   return constraints === "*" || constraints.split("|").every((part) => /^(?:<=|>=|!=|<|>|=)?\s*[^\s<>=!|/*]+$/.test(part.trim()));
 }
+var BRANCH = /^(?:main$|master$|HEAD$|refs\/(?:heads|remotes)\/)/i;
+var RANGE = /^(?:[\^~!*]|vers:|[[(][^,]*,)|[<>]|\|\||,\s*[=~!^]|\.[*x+](?:[.-]|$)|\s-\s+v?\d|\$\{/i;
 function identity({ data, path }, format, product = false) {
   const attr = format === "SPDX-2.3" ? "versionInfo" : "version";
   const version = data[attr];
@@ -1417,8 +1428,10 @@ function identity({ data, path }, format, product = false) {
       versionIssue = data.isExternal === true && version === void 0 && externalRange(data.versionRange) ? { state: "manual", reason: "external_version_range", location } : invalid(location);
     }
   }
-  if (!versionIssue && product && /^(?:main$|master$|HEAD$|refs\/(?:heads|remotes)\/)/i.test(version.trim())) {
-    versionIssue = unclear(path + "/" + attr, "branch_ref");
+  if (!versionIssue) {
+    const text = version.trim();
+    if (BRANCH.test(text)) versionIssue = unclear(path + "/" + attr, "branch_ref");
+    else if (!/\d/.test(text) || RANGE.test(text)) versionIssue = unclear(path + "/" + attr);
   }
   return worst(field(data.name, path + "/name"), versionIssue);
 }
@@ -1452,7 +1465,7 @@ function tool(doc, spdx) {
   return alternative(
     items,
     path,
-    (item) => worst(field(item.name, path), field(item.version, path))
+    (item) => worst(known(item.name, path), known(item.version, path))
   );
 }
 function provenance(doc, spdx) {
@@ -1492,14 +1505,14 @@ function license({ data, path }, spdx) {
   const loc = path + "/licenses";
   if (!spdx) {
     return alternative(data.licenses, loc, (item) => {
-      if (!empty(item.expression)) return field(item.expression, loc);
+      if (!empty(item.expression)) return known(item.expression, loc);
       if (empty(item.license)) return missing(loc);
       if (!object(item.license)) return invalid(loc);
-      return field(empty(item.license.id) ? item.license.name : item.license.id, loc);
+      return known(empty(item.license.id) ? item.license.name : item.license.id, loc);
     });
   }
-  const declared = field(data.licenseDeclared, path + "/licenseDeclared");
-  const concluded = field(data.licenseConcluded, path + "/licenseConcluded");
+  const declared = known(data.licenseDeclared, path + "/licenseDeclared");
+  const concluded = known(data.licenseConcluded, path + "/licenseConcluded");
   if (!declared && !concluded && data.licenseDeclared.trim() !== data.licenseConcluded.trim()) {
     return unclear(path + "/licenseConcluded");
   }
@@ -1513,9 +1526,9 @@ function supplier({ data, path }, spdx) {
   if (empty(source)) return missing(loc);
   if (spdx) {
     if (typeof source !== "string") return invalid(loc);
-    return field(source.trim().replace(/^(?:Person|Organization):\s*/i, ""), loc);
+    return known(source.trim().replace(/^(?:Person|Organization):\s*/i, ""), loc);
   }
-  return object(source) ? field(source.name, loc + "/name") : invalid(loc);
+  return object(source) ? known(source.name, loc + "/name") : invalid(loc);
 }
 function checksum({ data, path }, spdx) {
   const attr = spdx ? "checksums" : "hashes";
@@ -1532,11 +1545,6 @@ function checksum({ data, path }, spdx) {
 
 // packages/core/src/cisa.ts
 var manual = (location, reason) => ({ state: "manual", location, reason });
-function nameIssue(value, path) {
-  const issue = field(value, path);
-  if (issue) return issue;
-  if (/^(?:unknown|unspecified|withheld|redacted|n\/a)$/i.test(value.trim())) return unclear(path);
-}
 function partyName(value) {
   const name = value.trim().replace(/^(?:Organization|Person):\s*/i, "");
   const at = name.lastIndexOf("(");
@@ -1549,16 +1557,16 @@ function producer(entry, spdx) {
   let issue;
   if (spdx) {
     const origin = data.originator;
-    issue = typeof origin === "string" ? nameIssue(partyName(origin), loc) : field(origin, loc);
+    issue = typeof origin === "string" ? known(partyName(origin), loc) : field(origin, loc);
     if (!issue && !/^(?:Organization|Person):/i.test(origin.trim())) issue = unclear(loc);
   } else {
-    issue = object(data.manufacturer) ? nameIssue(data.manufacturer.name, loc + "/name") : data.manufacturer === void 0 ? missing(loc) : invalid(loc);
+    issue = object(data.manufacturer) ? known(data.manufacturer.name, loc + "/name") : data.manufacturer === void 0 ? missing(loc) : invalid(loc);
     if (data.authors !== void 0) {
       if (!Array.isArray(data.authors) && issue) issue = invalid(path + "/authors");
       else if (issue) {
         for (const [i, person] of data.authors.entries()) {
           const at = path + "/authors/" + i;
-          const problem = object(person) ? nameIssue(person.name, at + "/name") : invalid(at);
+          const problem = object(person) ? known(person.name, at + "/name") : invalid(at);
           if (!problem) return;
           if (issue.state === "missing") issue = problem;
         }
@@ -1617,15 +1625,20 @@ function identification(entry, spdx) {
   }
   return purl.state === "missing" ? fallback ?? purl : purl;
 }
+var defaultCreators = { syft: "anchore, inc", trivy: "aquasecurity" };
 function author(doc, spdx) {
   const loc = spdx ? "/creationInfo/creators" : "/metadata/authors";
   const tools = /* @__PURE__ */ new Set();
   function normalized(value) {
     return value.trim().toLowerCase().replace(/\s+/g, " ");
   }
+  function addTool(name) {
+    tools.add(name);
+    if (Object.hasOwn(defaultCreators, name)) tools.add(defaultCreators[name]);
+  }
   let issue = missing(loc);
   function candidate(value, at) {
-    const problem = nameIssue(value, at);
+    const problem = known(value, at);
     if (problem) {
       if (issue.state === "missing") issue = problem;
       return false;
@@ -1642,8 +1655,8 @@ function author(doc, spdx) {
     for (const creator of creators) {
       if (!creator.startsWith("Tool:")) continue;
       const name = normalized(creator.slice(5));
-      tools.add(name);
-      tools.add(name.replace(/[- /@]v?\d+(?:\.\d+)+.*$/, ""));
+      addTool(name);
+      addTool(name.replace(/[- /@]v?\d+(?:\.\d+)+.*$/, ""));
     }
     for (const [i, creator] of creators.entries()) {
       if (/^(?:Person|Organization):/i.test(creator.trim()) && candidate(partyName(creator), loc + "/" + i)) return;
@@ -1654,7 +1667,19 @@ function author(doc, spdx) {
     for (const t of Array.isArray(list2) ? list2 : [...list2?.components ?? [], ...list2?.services ?? []]) {
       if (typeof t.name !== "string") continue;
       const name = normalized(t.name);
-      tools.add(name);
+      addTool(name);
+      for (const vendor of [
+        t.vendor,
+        t.author,
+        t.publisher,
+        t.group,
+        t.manufacturer?.name,
+        t.supplier?.name,
+        t.provider?.name,
+        ...Array.isArray(t.authors) ? t.authors.map((a) => object(a) && a.name) : []
+      ]) {
+        if (typeof vendor === "string" && vendor.trim()) tools.add(normalized(vendor));
+      }
       if (typeof t.version === "string") {
         for (const sep of [" ", "-", "@"]) tools.add(name + sep + normalized(t.version));
       }
@@ -1684,7 +1709,7 @@ function context(doc, spdx) {
     if (!object(stage)) continue;
     if (stage.name === void 0 && buildPhases.has(stage.phase)) return;
     if (stage.name === void 0 && otherPhases.has(stage.phase)) review = true;
-    if (stage.phase === void 0 && !nameIssue(stage.name, loc)) review = true;
+    if (stage.phase === void 0 && !known(stage.name, loc)) review = true;
   }
   return review ? manual(loc, "context_evidence") : invalid(loc);
 }
@@ -1752,6 +1777,7 @@ function evaluate(doc, format, profile, inventory2 = inventoryFor(doc, format)) 
   emit("DOC-01", "release", product);
   emit("DOC-02", "build", provenance(doc, spdx));
   emit("EVD-01", "release", { state: "manual", reason: "release_evidence", location: "" });
+  if (!components.length) emit("EVD-01", "build", missing(spdx ? "/packages" : "/components"));
   if (cisa) {
     emit("DOC-03", "release", author(doc, spdx));
     emit("DOC-04", "build", context(doc, spdx));
@@ -1994,7 +2020,17 @@ var EMAIL = /(?:^|[^a-z0-9._+%-])(?!git@[\w.-]+:[^\s@])[a-z0-9_%+-][a-z0-9._+%-]
 var HOME = /(?:^|[\s"'(=:;,@]|file:\/\/)(?:[a-z]:[\\/]+users[\\/]+|(?:(?:\/(?:mnt|cygdrive))?\/[a-z])?\/(?:home|users)\/)[^\\/\s]+/i;
 var INTERNAL = /[a-z0-9]\.(?:internal|local)(?![a-z0-9_-]|\.[a-z0-9_-])/i;
 var PRIVATE_IP = /(?:^|[^a-z0-9_.-])((?:10|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)(?:\.\d{1,3}){2,3})(?![a-z0-9_-]|\.\d)/gi;
-var USERINFO = /(?<![a-z])[a-z][a-z0-9+.-]{0,31}:\/\/([^\s<>"/?#\\]*)@/gi;
+var USERINFO = /(?<![a-z])[a-z][a-z0-9+.-]{0,31}:\/\/([^\s<>"/?#\\]*)@(?!sha(?:256|384|512):[0-9a-f]{32})/gi;
+var DOMAIN_LOGIN = /(?<=[a-z0-9+.-]):\/\/[^\s:/@?#"'<>\\]{0,64}\\[^\s:/@?#"'<>\\]{0,256}:([^\s"'<>@]{1,256})@(?=[a-z0-9[])/gi;
+var HOST = /(?:[a-z0-9-]{1,63}\.){1,32}[a-z]{2,63}(?![a-z0-9-])|\d{1,3}(?:\.\d{1,3}){3}(?![\d.])|[a-z0-9.-]{1,253}(?::\d|\/)|\[/;
+var LOOSE_LOGIN = new RegExp(
+  /(?<=[a-z0-9+.-]):\/\/(?!\[)[^\s:/@?#"'<>\\]{0,256}:(?!\/|\d{1,5}(?!\w))/.source + /([^\s"'<>@]{1,256})(?<!\.git)@(?!sha(?:256|384|512):)/.source + "(?=" + HOST.source + ")",
+  "gi"
+);
+var ORACLE_LOGIN = /jdbc:oracle:(?:thin|oci8?):[^\s/@"'<>]{1,128}\/([^\s@"'<>]{1,128})@/gi;
+var PASSWORD_PARAM = /[?&;](?:[a-z0-9]{1,32}[_.-]){0,4}(?:password|passwd|pwd)=([^\s&;"'<>#]{1,512})/gi;
+var TOKEN_PARAM = /[?&;](?:[a-z0-9]{1,32}[_.-]){0,4}(?:token|sig|signature|api[_-]?key|secret)=([\w%.~+/=-]{16,512})/gi;
+var SECRET = /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{22}|glpat-[\w-]{20}|npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])|pypi-AgEIcHlwaS5vcmc[\w-]{16}|dckr_pat_[\w-]{20}|xox[abeprs]-[\w-]{10}|(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z]))|-----BEGIN (?:[A-Z0-9]{1,16} ){0,4}PRIVATE KEY-----/;
 var TOKEN = /(?:^|[_-])(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{20}/i;
 var PURL_VERSION = /^(pkg:[a-z][\w.+-]*\/[^\s?#:]+)@(?![^\s?#:@/]*%(?:2f|5c))[^\s?#:@/]+(?=[?#]|$)/i;
 function decoded(text) {
@@ -2009,26 +2045,34 @@ function privateAddress(text) {
   }
   return false;
 }
-function contactFlags(text, nested = false) {
-  let start = 0;
-  let email = false;
-  let credential = false;
-  function outside(end) {
-    const part = text.slice(start, end);
-    email ||= EMAIL.test(part);
-    const plain = nested ? part : decoded(part);
-    if (plain === part) return;
-    const inner = contactFlags(plain, true);
-    email ||= inner.email;
-    credential ||= inner.credential;
+function placeholder(value) {
+  return /^(?:[<{*]|\$[{(]|%[a-z_]\w*%|x{3,}$|\.{3}|your[_-])/i.test(decoded(value));
+}
+var mayHoldLogin = (text) => text.includes("@") && text.includes(":");
+function credential(text) {
+  if (mayHoldLogin(text)) {
+    for (const match of text.matchAll(USERINFO)) {
+      if (/:./.test(match[1]) || TOKEN.test(match[1])) return true;
+    }
+    for (const pattern of [DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN]) {
+      for (const match of text.matchAll(pattern)) if (!placeholder(match[1])) return true;
+    }
   }
-  for (const match of text.matchAll(USERINFO)) {
-    outside(match.index);
-    start = match.index + match[0].length;
-    credential ||= /:./.test(match[1]) || TOKEN.test(match[1]);
+  if (text.includes("=")) {
+    for (const match of text.matchAll(PASSWORD_PARAM)) if (!placeholder(match[1])) return true;
+    for (const match of text.matchAll(TOKEN_PARAM)) if (/\d/.test(match[1]) && !placeholder(match[1])) return true;
   }
-  outside();
-  return { credential, email };
+  return false;
+}
+function outsideLogins(text) {
+  if (!mayHoldLogin(text)) return text;
+  return [USERINFO, DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN].reduce((rest, pattern) => rest.replace(pattern, " "), text);
+}
+function hasEmail(text) {
+  const raw = outsideLogins(text);
+  if (EMAIL.test(raw)) return true;
+  const plain = decoded(raw);
+  return plain !== raw && EMAIL.test(outsideLogins(plain));
 }
 function inspectPrivacy(doc) {
   const flags = [];
@@ -2044,13 +2088,14 @@ function inspectPrivacy(doc) {
     });
   }
   function check2(value, location, key) {
+    const original = value;
     if (value.startsWith("pkg:")) value = value.replace(PURL_VERSION, "$1");
     const plain = decoded(value);
-    if (plain.includes("@")) {
-      const { credential, email } = contactFlags(value);
-      if (credential) add(location, "SHR-01", "embedded_credential");
-      if (email) add(location, "SHR-03", "email");
+    const forms = [.../* @__PURE__ */ new Set([value, plain, decoded(plain)])];
+    if ([original, ...forms].some((text) => SECRET.test(text)) || forms.some((text) => credential(text))) {
+      add(location, "SHR-01", "embedded_credential");
     }
+    if (plain.includes("@") && hasEmail(value)) add(location, "SHR-03", "email");
     if ((plain.includes("/") || plain.includes("\\")) && HOME.test(plain)) {
       add(location, "SHR-02", "home_path");
     } else if (plain.includes(".") && !(["version", "versionInfo"].includes(key) && /^\d+(\.\d+){3}$/.test(plain)) && privateAddress(plain)) {
@@ -2076,8 +2121,8 @@ function inspectPrivacy(doc) {
 }
 
 // packages/core/src/index.ts
-var VERSION = "0.3.0";
-var POLICY_VERSION = "0.3.0";
+var VERSION = "0.3.1";
+var POLICY_VERSION = "0.3.1";
 var errors = {
   SIZE: "파일 크기가 10 MiB를 초과했습니다.",
   UTF8: "UTF-8 인코딩으로 다시 저장하세요.",
@@ -2186,7 +2231,7 @@ var titles = {
   "EVD-02": "지원 종료 근거",
   "REL-01": "내부 참조 관계",
   "REL-02": "의존 관계 기재",
-  "SHR-01": "인증정보 포함 URL 후보",
+  "SHR-01": "인증정보 후보",
   "SHR-02": "내부 주소·개인 경로 후보",
   "SHR-03": "이메일 후보"
 };
@@ -2208,7 +2253,7 @@ var actions = {
   "EVD-02": "각 부품 버전의 지원 종료 여부와 근거가 되는 공급사 자료를 준비해 주세요.",
   "REL-01": "문서 안의 고유 ID와 의존 관계 양쪽의 참조를 대조해 주세요.",
   "REL-02": "직접·전이 의존 관계를 빌드 기록과 대조하고, 관계가 없다면 그 근거를 남겨 주세요.",
-  "SHR-01": "외부 공유를 멈추고 URL의 사용자 정보가 필요한지 확인하세요. 실제 비밀이라면 사내 대응 절차를 따르세요.",
+  "SHR-01": "외부 공유를 멈추고 비밀번호·토큰·개인키가 실제 값인지 확인하세요. 실제 비밀이라면 사내 대응 절차에 따라 교체 여부를 결정하세요.",
   "SHR-02": "내부 정보가 외부에 필요한지 확인하고 불필요한 경우 생성 단계에서 제외해 주세요.",
   "SHR-03": "연락처 공개 범위와 저작권 고지 의무를 함께 확인하세요. 저작권 문구는 일괄 삭제하지 마세요."
 };
@@ -2233,7 +2278,7 @@ var reasons = {
   unresolved_local_ref: "참조 대상 없음",
   release_evidence: "빌드 근거 필요",
   eol_evidence: "지원 자료 필요",
-  embedded_credential: "사용자 정보 포함",
+  embedded_credential: "인증정보 포함",
   private_host: "내부 주소",
   home_path: "사용자 홈 경로",
   email: "공개 범위 검토"
@@ -2248,13 +2293,16 @@ function category(f) {
 function action(f, profile) {
   if (f.reason === "producer_unconfirmed") return "기재된 공급자가 실제 생산자인지 확인하고, 개발 주체가 다르면 그 이름을 별도로 기록해 주세요.";
   if (f.reason === "identifier_review") return "기재된 식별자로 해당 제품이나 부품을 구별할 수 있는지 확인해 주세요.";
-  if (f.reason === "author_review") return "생성 도구의 이름이 작성자로 기록됐는지 확인하고 실제 작성자나 조직을 기재해 주세요.";
+  if (f.reason === "author_review") return "생성 도구나 도구 제조사의 이름이 작성자로 기록됐는지 확인하고, SBOM을 작성한 조직이나 사람을 기재해 주세요.";
   if (f.reason === "signature_unverified") return "서명 항목을 발견했습니다. 별도 검증 도구로 서명의 유효성과 작성자 신원을 확인해 주세요.";
   if (profile === "cisa-2026" && f.id === "CMP-03") return "제품과 부품의 라이선스 식별자 또는 조건을 원문과 대조해 주세요.";
   if (profile === "cisa-2026" && f.id === "CMP-05") return "실행 가능한 제품·부품의 해시 값과 알고리즘을 확인하세요. 산출물에 접근할 수 없다면 미확인 사유를 적어 주세요.";
   if (f.reason === "external_version_range") return "실행 환경에서 제공하는 부품의 실제 버전이 지정된 범위에 드는지 확인해 주세요.";
   if (f.reason === "purl_exception") return "자체 개발 부품 등 PURL 예외인지 확인하고 해당 근거를 남겨 주세요.";
-  if (f.reason === "branch_ref") return "브랜치명이 기록되어 있습니다. 납품한 릴리스 태그 또는 빌드 번호를 확인해 주세요.";
+  if (f.reason === "branch_ref") return f.id === "CMP-01" ? "브랜치명이 버전으로 기록되어 있습니다. 실제 사용한 부품의 버전이나 커밋을 확인해 주세요." : "브랜치명이 기록되어 있습니다. 납품한 릴리스 태그 또는 빌드 번호를 확인해 주세요.";
+  if (f.id === "CMP-01" && f.reason === "field_uncertain") return "버전이 범위, 변수 또는 ‘알 수 없음’ 같은 표시로 기록되어 있습니다. 실제 포함된 버전을 확인하고, 확인할 수 없다면 그 사유를 남겨 주세요.";
+  if (f.id === "DOC-01" && f.reason === "field_uncertain") return "제품 버전이 범위나 ‘알 수 없음’ 같은 표시로 기록되어 있습니다. 납품한 릴리스의 정확한 버전을 확인해 주세요.";
+  if (f.id === "EVD-01" && f.state === "missing") return "부품이 하나도 집계되지 않았습니다. 수집 범위와 생성 설정을 확인하고, 의존성이 실제로 없다면 그 근거를 남겨 주세요.";
   return actions[f.id];
 }
 function basis(f, p) {
@@ -2271,7 +2319,7 @@ function positions(f) {
 var disclaimer = "비공식 참고용 · 선택 항목만 검사하며 납품 승인, 취약점 유무, 배포본 일치를 보증하지 않습니다.";
 var cisaScope = "CISA 2026은 제품 후보가 하나일 때 라이선스·해시·생산자·식별자 검사에 제품도 포함합니다.";
 function lockfileNote(count) {
-  return "잠금 파일 " + count + "개를 부품 집계에서 제외했습니다. 참조 관계와 공개 전 검토에는 포함했습니다.";
+  return "파일 항목 " + count + "개(잠금 파일 등)를 부품 집계에서 제외했습니다. 참조 관계와 공개 전 검토에는 포함했습니다.";
 }
 function summary(r) {
   const rows = [

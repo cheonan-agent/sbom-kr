@@ -62,7 +62,7 @@ function display(){
   el('origin').textContent=source instanceof File?'내 파일':source==='express'?'Express · 연락처 대체':'예제 파일'
   el('meta').textContent=(comparing?'전체 '+comparison.reports.length+'개 기준':profileNames[r.profile])+
     '  ·  '+r.format+'  ·  제품 후보 '+r.productCount+'개  ·  부품 '+r.componentCount+'개'+(comparing?'':'  ·  규칙 '+r.applied.length+'개')
-  if(r.excludedLockfileCount) el('meta').textContent+='  ·  잠금 파일 '+r.excludedLockfileCount+'개 제외'
+  if(r.excludedLockfileCount) el('meta').textContent+='  ·  파일 항목 '+r.excludedLockfileCount+'개 제외'
   el('cisa-scope').hidden=!comparing&&r.profile!=='cisa-2026'
   el('empty').hidden=r.componentCount!==0
   if(comparing)return panel.show(comparison)

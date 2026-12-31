@@ -42,7 +42,7 @@ test('Korean CLI help and version are usable without input', () => {
   assert.match(help, /check.*로컬/)
   assert.match(help, /compare.*로컬/)
   assert.match(help, /cisa-2026/)
-  assert.equal(invoke(0, '--version').stdout.trim(), '0.3.0')
+  assert.equal(invoke(0, '--version').stdout.trim(), '0.3.1')
 })
 
 test('demo and check return 0 for warnings and 1 for blocking findings', () => {

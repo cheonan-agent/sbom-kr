@@ -17,10 +17,12 @@ function entries(values: Doc[] = [], parent: string): Entry[] {
   return values.map((data, index) => ({ data, path: parent + '/' + index }))
 }
 
-// Match the file records and npm grouping nodes seen in the pinned fixtures.
+// Syft and Trivy add a row for each file in which they found packages: a lock
+// file, a manifest, an archive or a compiled binary. The packages, including the
+// main module of a binary, have rows of their own that are still checked.
 // A filename alone is never enough to exempt an application or a library.
-function npmLockfile(data: Doc, spdx: boolean): boolean {
-  if (typeof data.name !== 'string' || !/(?:^|[\\/])package-lock\.json$/.test(data.name)) return false
+function fileRecord(data: Doc, spdx: boolean): boolean {
+  if (typeof data.name !== 'string' || !data.name.trim()) return false
   if (['version', 'versionInfo', 'versionRange', 'purl', 'cpe'].some(k => Object.hasOwn(data, k))) return false
   if (data.isExternal !== undefined && data.isExternal !== false) return false
   if (data.externalRefs !== undefined && (!Array.isArray(data.externalRefs) || data.externalRefs.length)) return false
@@ -30,24 +32,31 @@ function npmLockfile(data: Doc, spdx: boolean): boolean {
     const types = new Set<string>()
     for (const a of data.annotations) {
       if (!object(a) || a.annotationType !== 'OTHER' || typeof a.annotator !== 'string' ||
-          !/^Tool: trivy-\d+\.\d+\.\d+$/.test(a.annotator)) continue
+          !/^Tool: trivy-\d+\.\d+\.\d+$/.test(a.annotator) || typeof a.comment !== 'string') continue
       if (a.comment === 'Class: lang-pkgs') classes.add(a.annotator)
-      if (a.comment === 'Type: npm') types.add(a.annotator)
+      if (/^Type: \S/.test(a.comment)) types.add(a.annotator)
     }
     return [...classes].some(tool => types.has(tool))
   }
-  if (data.type === 'file') return true
+  if (data.type === 'file') {
+    if (/(?:^|[\\/])package-lock\.json$/.test(data.name)) return true
+    // A scanner identifies a file by its hash alone. Once someone names a supplier
+    // or a license for it, the file is a deliverable that also needs a version.
+    const declared = ['group', 'supplier', 'manufacturer', 'publisher', 'author', 'authors', 'licenses']
+    return Array.isArray(data.hashes) && data.hashes.some(h => object(h) && typeof h.content === 'string' && h.content) &&
+      !declared.some(k => Object.hasOwn(data, k))
+  }
   if (data.type !== 'application' || !Array.isArray(data.properties)) return false
-  const has = (key: string, value: string) => data.properties.some((p: unknown) =>
-    object(p) && p.name === 'aquasecurity:trivy:' + key && p.value === value)
-  return has('Class', 'lang-pkgs') && has('Type', 'npm')
+  const has = (key: string, value: RegExp) => data.properties.some((p: unknown) =>
+    object(p) && p.name === 'aquasecurity:trivy:' + key && typeof p.value === 'string' && value.test(p.value))
+  return has('Class', /^lang-pkgs$/) && has('Type', /\S/)
 }
 
 // Filter after reference validation and traversal. Retain original pointers,
 // children and all described packages when a document has several roots.
 function inventory(products: Entry[], candidates: Entry[], refs: References, spdx: boolean): Inventory {
   const roots = new Set(products)
-  const components = candidates.filter(entry => roots.has(entry) || !npmLockfile(entry.data, spdx))
+  const components = candidates.filter(entry => roots.has(entry) || !fileRecord(entry.data, spdx))
   return { products, components, relations: refs.flags, duplicateIds: refs.duplicateIds,
     excludedLockfileCount: candidates.length - components.length }
 }

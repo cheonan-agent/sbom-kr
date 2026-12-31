@@ -23,6 +23,14 @@ export function field(value: unknown, location: string): Result {
   if (value.trim() === 'NONE') return unclear(location, 'explicit_none')
 }
 
+// Generators and people also write a word, such as Syft's UNKNOWN, where SPDX has
+// NOASSERTION. Stating the gap is correct, but the value still needs a review.
+export function known(value: unknown, location: string): Result {
+  const issue = field(value, location)
+  if (issue) return issue
+  if (/^(?:unknown|unspecified|withheld|redacted|n\/a)$/i.test((value as string).trim())) return unclear(location)
+}
+
 const rank = { invalid: 3, missing: 2, unknown: 1, manual: 0, flagged: 0 }
 
 // Multiple required fields share one rule. Use the most actionable finding.
@@ -53,6 +61,11 @@ function externalRange(value: unknown): boolean {
     /^(?:<=|>=|!=|<|>|=)?\s*[^\s<>=!|/*]+$/.test(part.trim()))
 }
 
+// An exact version identifies one delivery. These forms do not: ranges of package
+// managers, wildcards and variables that were never resolved. A leading = does.
+const BRANCH = /^(?:main$|master$|HEAD$|refs\/(?:heads|remotes)\/)/i
+const RANGE = /^(?:[\^~!*]|vers:|[[(][^,]*,)|[<>]|\|\||,\s*[=~!^]|\.[*x+](?:[.-]|$)|\s-\s+v?\d|\$\{/i
+
 export function identity({ data, path }: Entry, format: Format, product = false): Result {
   const attr = format === 'SPDX-2.3' ? 'versionInfo' : 'version'
   const version = data[attr]
@@ -67,8 +80,11 @@ export function identity({ data, path }: Entry, format: Format, product = false)
         ? { state: 'manual', reason: 'external_version_range', location } : invalid(location)
     }
   }
-  if (!versionIssue && product && /^(?:main$|master$|HEAD$|refs\/(?:heads|remotes)\/)/i.test(version.trim())) {
-    versionIssue = unclear(path + '/' + attr, 'branch_ref')
+  if (!versionIssue) {
+    const text = version.trim()
+    if (BRANCH.test(text)) versionIssue = unclear(path + '/' + attr, 'branch_ref')
+    // A word without any digit, such as UNKNOWN or latest, names no version either.
+    else if (!/\d/.test(text) || RANGE.test(text)) versionIssue = unclear(path + '/' + attr)
   }
   return worst(field(data.name, path + '/name'), versionIssue)
 }
@@ -105,7 +121,7 @@ function tool(doc: Doc, spdx: boolean): Result {
   if (!empty(tools) && !object(tools) && !Array.isArray(tools)) return invalid(path)
   const items = Array.isArray(tools) ? tools : [...(tools?.components ?? []), ...(tools?.services ?? [])]
   return alternative(items, path,
-    item => worst(field(item.name, path), field(item.version, path)))
+    item => worst(known(item.name, path), known(item.version, path)))
 }
 
 export function provenance(doc: Doc, spdx: boolean): Result {
@@ -153,14 +169,14 @@ export function license({ data, path }: Entry, spdx: boolean): Result {
   const loc = path + '/licenses'
   if (!spdx) {
     return alternative(data.licenses, loc, item => {
-      if (!empty(item.expression)) return field(item.expression, loc)
+      if (!empty(item.expression)) return known(item.expression, loc)
       if (empty(item.license)) return missing(loc)
       if (!object(item.license)) return invalid(loc)
-      return field(empty(item.license.id) ? item.license.name : item.license.id, loc)
+      return known(empty(item.license.id) ? item.license.name : item.license.id, loc)
     })
   }
-  const declared = field(data.licenseDeclared, path + '/licenseDeclared')
-  const concluded = field(data.licenseConcluded, path + '/licenseConcluded')
+  const declared = known(data.licenseDeclared, path + '/licenseDeclared')
+  const concluded = known(data.licenseConcluded, path + '/licenseConcluded')
   if (!declared && !concluded && data.licenseDeclared.trim() !== data.licenseConcluded.trim()) {
     return unclear(path + '/licenseConcluded')
   }
@@ -175,9 +191,9 @@ export function supplier({ data, path }: Entry, spdx: boolean): Result {
   if (empty(source)) return missing(loc)
   if (spdx) {
     if (typeof source !== 'string') return invalid(loc)
-    return field(source.trim().replace(/^(?:Person|Organization):\s*/i, ''), loc)
+    return known(source.trim().replace(/^(?:Person|Organization):\s*/i, ''), loc)
   }
-  return object(source) ? field(source.name, loc + '/name') : invalid(loc)
+  return object(source) ? known(source.name, loc + '/name') : invalid(loc)
 }
 
 export function checksum({ data, path }: Entry, spdx: boolean): Result {

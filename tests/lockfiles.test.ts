@@ -30,7 +30,7 @@ test('lock rows are excluded only from component checks and counts, retaining ch
     ['/components/0/components/0/version','/components/2/version'])
   assert(!r.findings.some(f => f.id === 'REL-01'))
   for (const text of [summary(r), requestMarkdown(r)]) {
-    assert.match(text, /잠금 파일 2개/)
+    assert.match(text, /파일 항목 2개/)
     assert(!text.includes('package-lock.json'))
   }
 })
@@ -51,6 +51,38 @@ test('file names, lookalikes, incomplete Trivy evidence and package identifiers 
   }
   assert.equal(cyclone([{...file, version:'1.0'}]).componentCount, 1)
   assert.equal(cyclone([], {metadata:{component:file}}).findings.find(f => f.id === 'DOC-01')?.state,'missing')
+})
+
+const hashes = [{alg:'SHA-256', content:'a'.repeat(64)}]
+
+test('file records of any ecosystem are excluded by a hash alone or by both Trivy markers', () => {
+  const marked = (type: string) => ({...app, properties:[props[0], {...props[1], value:type}]})
+  const r = cyclone([
+    {type:'file', name:'/srv/requirements.txt', hashes, 'bom-ref':'list'},
+    {type:'file', name:'C:\\app\\bin\\demo.exe', hashes},
+    {...marked('pip'), name:'requirements.txt'}, {...marked('gobinary'), name:'usr/bin/demo'},
+    {type:'library', name:'requests', version:'2.32.3', 'bom-ref':'lib'},
+  ], {dependencies:[{ref:'list', dependsOn:['lib']}]})
+  assert.equal(r.excludedLockfileCount, 4)
+  assert.equal(r.componentCount, 1)
+  assert(!r.findings.some(f => ['CMP-01','REL-01'].includes(f.id)))
+  const cargo = {...pack, name:'Cargo.lock', annotations:[notes[0], {...notes[1], comment:'Type: cargo'}]}
+  assert.equal(spdx([cargo]).excludedLockfileCount, 1)
+})
+
+test('a file described as a deliverable or without evidence still needs a version', () => {
+  const row = {type:'file', name:'firmware.bin', hashes}
+  assert.equal(cyclone([row]).componentCount, 0)
+  for (const change of [{supplier:{name:'Vendor'}}, {manufacturer:{name:'Vendor'}}, {publisher:'Vendor'}, {group:'vendor'},
+    {authors:[{name:'Developer'}]}, {licenses:[{license:{id:'MIT'}}]}, {type:'firmware'},
+    {hashes:[]}, {hashes:undefined}, {hashes:[{alg:'SHA-256'}]}]) {
+    const r = cyclone([{...row, ...change}])
+    assert.equal(r.componentCount, 1)
+    assert.equal(r.exitCode, 1)
+  }
+  for (const value of ['', ' ', undefined]) {
+    assert.equal(cyclone([{...app, name:'poetry.lock', properties:[props[0], {...props[1], value}]}]).exitCode, 1)
+  }
 })
 
 test('SPDX requires both npm markers from the same Trivy tool and preserves every described product', () => {

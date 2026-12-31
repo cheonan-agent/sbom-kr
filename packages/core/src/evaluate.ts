@@ -32,6 +32,8 @@ export function evaluate(doc: Doc, format: Format, profile: Profile, inventory =
   emit('DOC-02', 'build', provenance(doc, spdx))
   // A single SBOM cannot prove what is in the delivered binary.
   emit('EVD-01', 'release', { state: 'manual', reason: 'release_evidence', location: '' })
+  // An empty list can be true, but it is also what a failed collection looks like.
+  if (!components.length) emit('EVD-01', 'build', missing(spdx ? '/packages' : '/components'))
 
   if (cisa) {
     emit('DOC-03', 'release', author(doc, spdx))

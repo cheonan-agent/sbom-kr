@@ -31,7 +31,23 @@ const HOME = /(?:^|[\s"'(=:;,@]|file:\/\/)(?:[a-z]:[\\/]+users[\\/]+|(?:(?:\/(?:
 const INTERNAL = /[a-z0-9]\.(?:internal|local)(?![a-z0-9_-]|\.[a-z0-9_-])/i
 const PRIVATE_IP = /(?:^|[^a-z0-9_.-])((?:10|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)(?:\.\d{1,3}){2,3})(?![a-z0-9_-]|\.\d)/gi
 // As in the URL standard, the last @ of an authority ends the user information.
-const USERINFO = /(?<![a-z])[a-z][a-z0-9+.-]{0,31}:\/\/([^\s<>"/?#\\]*)@/gi
+// In docker://name:tag@sha256:digest, the @ belongs to an image reference.
+const USERINFO = /(?<![a-z])[a-z][a-z0-9+.-]{0,31}:\/\/([^\s<>"/?#\\]*)@(?!sha(?:256|384|512):[0-9a-f]{32})/gi
+// Tools also accept a Windows domain, or a raw / ? # in a password, although the
+// URL standard ends the authority there. A short number after the colon is a
+// port. Require a host after the @, because host:path@ref is also in use.
+const DOMAIN_LOGIN = /(?<=[a-z0-9+.-]):\/\/[^\s:/@?#"'<>\\]{0,64}\\[^\s:/@?#"'<>\\]{0,256}:([^\s"'<>@]{1,256})@(?=[a-z0-9[])/gi
+const HOST = /(?:[a-z0-9-]{1,63}\.){1,32}[a-z]{2,63}(?![a-z0-9-])|\d{1,3}(?:\.\d{1,3}){3}(?![\d.])|[a-z0-9.-]{1,253}(?::\d|\/)|\[/
+const LOOSE_LOGIN = new RegExp(
+  /(?<=[a-z0-9+.-]):\/\/(?!\[)[^\s:/@?#"'<>\\]{0,256}:(?!\/|\d{1,5}(?!\w))/.source +
+  /([^\s"'<>@]{1,256})(?<!\.git)@(?!sha(?:256|384|512):)/.source + '(?=' + HOST.source + ')', 'gi')
+const ORACLE_LOGIN = /jdbc:oracle:(?:thin|oci8?):[^\s/@"'<>]{1,128}\/([^\s@"'<>]{1,128})@/gi
+// Query strings and connection strings can name a secret. Short values of a token
+// parameter are often public badge identifiers, so require a long one with a digit.
+const PASSWORD_PARAM = /[?&;](?:[a-z0-9]{1,32}[_.-]){0,4}(?:password|passwd|pwd)=([^\s&;"'<>#]{1,512})/gi
+const TOKEN_PARAM = /[?&;](?:[a-z0-9]{1,32}[_.-]){0,4}(?:token|sig|signature|api[_-]?key|secret)=([\w%.~+/=-]{16,512})/gi
+// Access tokens with a fixed prefix and private key headers need no URL around them.
+const SECRET = /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{22}|glpat-[\w-]{20}|npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])|pypi-AgEIcHlwaS5vcmc[\w-]{16}|dckr_pat_[\w-]{20}|xox[abeprs]-[\w-]{10}|(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z]))|-----BEGIN (?:[A-Z0-9]{1,16} ){0,4}PRIVATE KEY-----/
 // Some services accept an access token as the user name, without a password.
 const TOKEN = /(?:^|[_-])(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{20}/i
 // A version with a slash or backslash, also encoded, is a URL or a path to check.
@@ -56,30 +72,43 @@ function privateAddress(text: string): boolean {
   return false
 }
 
-function contactFlags(text: string, nested = false): { credential: boolean; email: boolean } {
-  // Exclude URL user information from email detection. A URL password must
-  // never be reported as someone's email.
-  let start = 0
-  let email = false
-  let credential = false
-  function outside(end?: number): void {
-    const part = text.slice(start, end)
-    // Decoding can join a mailbox to the URL before it, so read both forms.
-    email ||= EMAIL.test(part)
-    const plain = nested ? part : decoded(part)
-    if (plain === part) return
-    const inner = contactFlags(plain, true)
-    email ||= inner.email
-    credential ||= inner.credential
+// A template or a masked value shows where a secret goes, but does not hold one.
+function placeholder(value: string): boolean {
+  return /^(?:[<{*]|\$[{(]|%[a-z_]\w*%|x{3,}$|\.{3}|your[_-])/i.test(decoded(value))
+}
+
+// Every login form has a colon and an @, so most strings skip these patterns.
+const mayHoldLogin = (text: string) => text.includes('@') && text.includes(':')
+function credential(text: string): boolean {
+  if (mayHoldLogin(text)) {
+    for (const match of text.matchAll(USERINFO)) {
+      // The user name may be empty. Only the first colon separates the password.
+      if (/:./.test(match[1]) || TOKEN.test(match[1])) return true
+    }
+    for (const pattern of [DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN]) {
+      for (const match of text.matchAll(pattern)) if (!placeholder(match[1])) return true
+    }
   }
-  for (const match of text.matchAll(USERINFO)) {
-    outside(match.index)
-    start = match.index + match[0].length
-    // The user name may be empty. Only the first colon separates the password.
-    credential ||= /:./.test(match[1]) || TOKEN.test(match[1])
+  if (text.includes('=')) {
+    for (const match of text.matchAll(PASSWORD_PARAM)) if (!placeholder(match[1])) return true
+    for (const match of text.matchAll(TOKEN_PARAM)) if (/\d/.test(match[1]) && !placeholder(match[1])) return true
   }
-  outside()
-  return { credential, email }
+  return false
+}
+
+// Exclude login information from email detection. A password must never be
+// reported as someone's email.
+function outsideLogins(text: string): string {
+  if (!mayHoldLogin(text)) return text
+  return [USERINFO, DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN].reduce((rest, pattern) => rest.replace(pattern, ' '), text)
+}
+
+function hasEmail(text: string): boolean {
+  const raw = outsideLogins(text)
+  if (EMAIL.test(raw)) return true
+  // Decoding can join a mailbox to the URL before it, so read both forms.
+  const plain = decoded(raw)
+  return plain !== raw && EMAIL.test(outsideLogins(plain))
 }
 
 export function inspectPrivacy(doc: Doc): Flag[] {
@@ -94,13 +123,15 @@ export function inspectPrivacy(doc: Doc): Flag[] {
   function check(value: string, location: string, key: string): void {
     // A purl version also follows an @ and can look like a mail domain or an
     // address. Keep the rest: a Go namespace is a host, qualifiers hold URLs.
+    const original = value
     if (value.startsWith('pkg:')) value = value.replace(PURL_VERSION, '$1')
     const plain = decoded(value)
-    if (plain.includes('@')) {
-      const { credential, email } = contactFlags(value)
-      if (credential) add(location, 'SHR-01', 'embedded_credential')
-      if (email) add(location, 'SHR-03', 'email')
+    // A URL inside the query of another encoded URL is encoded twice.
+    const forms = [...new Set([value, plain, decoded(plain)])]
+    if ([original, ...forms].some(text => SECRET.test(text)) || forms.some(text => credential(text))) {
+      add(location, 'SHR-01', 'embedded_credential')
     }
+    if (plain.includes('@') && hasEmail(value)) add(location, 'SHR-03', 'email')
     if ((plain.includes('/') || plain.includes('\\')) && HOME.test(plain)) {
       add(location, 'SHR-02', 'home_path')
     } else if (plain.includes('.') && !(['version', 'versionInfo'].includes(key) && /^\d+(\.\d+){3}$/.test(plain)) &&

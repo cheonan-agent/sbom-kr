@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
-  "engineVersion": "0.3.0",
-  "policyVersion": "0.3.0",
+  "engineVersion": "0.3.1",
+  "policyVersion": "0.3.1",
   "profile": "skai-2026",
   "format": "CycloneDX-1.6",
   "componentCount": 2,
