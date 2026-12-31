@@ -140,7 +140,7 @@ npm run bench
 npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.3.1
 ```
 
-[Windows·Linux에서 v0.3.0을 설치해 검증한 기록](https://github.com/cheonan-agent/sbom-kr/actions/runs/52925614109)
+[Windows·Linux에서 v0.3.1을 설치해 검증한 기록](https://github.com/cheonan-agent/sbom-kr/actions/runs/52963064861)
 
 ## 자료와 기여
 
