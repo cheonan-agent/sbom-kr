@@ -1,49 +1,71 @@
 # sbom-kr
 
-**GitHub에서 받은 SBOM을 고객사에 그대로 보내도 될까요?**
+SBOM을 고객사에 보내기 전에 빠진 정보와 외부에 노출될 수 있는 값을 찾고, 담당자별 **한국어 보완 요청서**를 만듭니다. 파일은 내 기기에서만 검사합니다.
 
-Express의 [GitHub 내보내기 표본](verification/README.md)에는 의존성 57개 중 9개의 라이선스 정보가 빠져 있었습니다. 부품별 공급자는 한 곳도 적혀 있지 않았습니다. 어떤 정보를 보완해야 하는지 제출처마다 달라서 같은 파일을 여러 기준으로 비교하는 도구를 만들었습니다.
+[**설치 없이 예제 열기**](https://cheonan-agent.github.io/sbom-kr/) · [**v0.2.0 릴리스**](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.2.0) · [오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip) · [English](README.en.md)
 
-[**설치 없이 검사하기**](https://cheonan-agent.github.io/sbom-kr/) · [오프라인 ZIP 받기](https://github.com/cheonan-agent/sbom-kr/archive/refs/heads/main.zip) · [English](README.en.md)
+## 30초 만에 써 보기
 
-**[Syft · Trivy · cdxgen · BomLens 비교 실험](experiments/generators/README.md)** · 같은 npm 예제에서 나온 70개, 69개, 68개, 68개를 대조해 보니 네 도구 모두 같은 의존성 68개를 담았습니다. 차이는 앱 자체와 잠금 파일을 따로 기록했는지에 있었습니다.
+1. [웹 검사기](https://cheonan-agent.github.io/sbom-kr/)를 열면 **납품용** 예제의 검사 결과가 바로 나옵니다. 내 파일은 필요 없습니다.
+2. **의료기기 입찰 예시**를 선택하세요. **부품별 공급자** 누락 1건이 ‘기재 검토’에서 ‘필수 보완’으로 바뀝니다.
+3. **보완 요청서**를 열고 **전달 대상**에서 **공급사**를 고르면 공급사에 보낼 문구와 누락 위치가 나옵니다.
 
-**0.2.0에서 달라진 점** · Trivy가 생성한 CycloneDX 1.7을 읽고, Syft와 Trivy가 기록한 `package-lock.json`을 [조건에 따라 부품 집계에서 제외](docs/rules.md#잠금-파일은-언제-제외하나요)합니다. [원본 10개](experiments/generators/npm-inventories.zip) 중 기본 점검에서 차단 없이 검사를 마친 파일이 0.1.1의 4개에서 10개로 늘었습니다. 공급자와 실제 배포본은 여전히 확인해야 합니다.
+### GitHub 로그인 없이 CLI 설치
 
-> **0.1.0 사용자께** · 이전 버전은 일부 URL에 포함된 인증정보를 놓쳤습니다. 외부에 보내기 전에 **0.1.1 이상**으로 다시 검사하세요. 쿼리 문자열의 토큰 등은 직접 확인해야 합니다. [수정 내용과 한계](verification/security-audit.md) · [사내 자료 사용 안내](SECURITY.md)
-
-## 30초 만에 두 기준 비교하기
-
-1. [웹 검사기](https://cheonan-agent.github.io/sbom-kr/)에서 **GitHub 실측 표본 · Express**를 누르세요. 회원가입이나 회사 파일이 필요 없습니다.
-2. **기본 점검**에서 **의료기기 입찰 예시**로 바꾸면 필수 보완이 **0개 규칙에서 2개**로 바뀝니다. 라이선스 9건과 공급자 57건이 두 규칙에 해당합니다.
-3. **보완 요청서 → 공급사**에서 원본 값 없이 확인을 요청할 문구와 JSON 위치를 확인하세요.
-
-저장소 또는 ZIP의 최상위 폴더에서도 같은 표본을 검사할 수 있습니다. 아래 명령은 기본 점검을 실행합니다.
+[지원하는 Node.js](#cli로-검사하기)와 npm이 있다면 두 줄을 그대로 실행하세요. 첫 줄은 v0.2.0을 전역에 설치하고, 둘째 줄은 웹과 같은 납품용 예제로 **기본 점검**을 실행합니다.
 
 ```sh
-node dist/cli.mjs check fixtures/express.redacted.spdx.json
+npm install -g --ignore-scripts https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-cli-0.2.0.tgz
+sbom-kr demo
 ```
 
-[내 저장소에서 SBOM 받기](docs/github-export.md) · [공급자 칸은 어떻게 채울까?](docs/component-supplier.md) · [13개 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md)
+두 번째 부품의 공급자 정보가 빠졌다는 결과가 나옵니다.
+
+```text
+[기재 검토] CMP-04 부품별 공급자 · 미기재 1건
+  /components/1/supplier
+```
+
+### 내 SBOM 검사하기
+
+[GitHub에서 SBOM을 내려받아](docs/github-export.md) 웹 검사기에 끌어다 놓거나, 아래 `sbom.json`을 실제 파일 경로로 바꿔 실행하세요. SPDX 2.3과 CycloneDX 1.6·1.7 JSON을 지원합니다.
+
+```sh
+sbom-kr check sbom.json
+```
+
+보고서도 저장하려면 `sbom-kr check sbom.json --out review-01`을 실행하세요. 새 폴더에 검사 결과(`report.json`)와 보완 요청서(`request.md`)가 생깁니다. 이미 있는 폴더는 사용할 수 없습니다.
+
+**오프라인에서는** [ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/sbom-kr-0.2.0.zip)을 풀고 `dist/sbom-kr.html`을 Chrome이나 Edge로 여세요. [배포 파일 체크섬](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.2.0/SHA256SUMS) · [사내 자료 사용 안내](SECURITY.md)
+
+> **0.1.0 사용자께** · 일부 URL에 포함된 인증정보를 놓치던 문제를 0.1.1에서 고쳤습니다. 외부에 보내기 전에 최신 버전으로 다시 검사하세요. 쿼리 문자열의 토큰 등은 직접 확인해야 합니다. [수정 내용과 한계](verification/security-audit.md)
+
+## GitHub에서 받은 SBOM을 그대로 보내도 될까요?
+
+웹에서 **GitHub 실측 표본 · Express**를 선택해 보세요. [Express의 GitHub 내보내기 표본](verification/README.md)에는 의존성 57개 중 9개의 라이선스 정보가 빠져 있었고, 부품별 공급자는 한 곳도 적혀 있지 않았습니다. 같은 파일에서 **기본 점검**은 필수 보완 규칙이 0개, **의료기기 입찰 예시**는 2개입니다.
 
 ![Express 공개 저장소의 GitHub 내보내기 파일 검사 결과](verification/review.png)
 
-**내 파일 검사** · SPDX 2.3 또는 CycloneDX 1.6·1.7 JSON을 끌어다 놓으세요. 구형 GitHub `sbom` 래퍼도 지원합니다. GitHub Pages에서 앱을 불러온 뒤 선택한 파일은 브라우저 안에서 처리합니다. 오프라인에서는 ZIP의 `dist/sbom-kr.html`을 Chrome이나 Edge로 열면 됩니다.
+Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [재현용 파일](fixtures/express.redacted.spdx.json)입니다. 다른 두 예제는 합성 자료입니다. 미기재는 파일에 정보가 없다는 뜻입니다. 라이선스 유무와 정확한 공급자는 원본 근거를 대조하세요.
 
-Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [재현용 파일](fixtures/express.redacted.spdx.json)입니다. 미기재는 파일에 정보가 없다는 뜻입니다. 라이선스 유무와 정확한 공급자는 원본 근거를 대조하세요. 다른 예제 두 개는 합성 자료입니다.
+**[Syft · Trivy · cdxgen · BomLens 비교 실험](experiments/generators/README.md)** · 같은 npm 예제의 부품 수가 70개, 69개, 68개, 68개로 달랐지만 네 도구 모두 같은 의존성 68개를 담았습니다. 차이는 앱 자체와 잠금 파일을 따로 기록했는지에 있었습니다.
+
+**v0.2.0**은 Trivy의 CycloneDX 1.7을 읽고 Syft와 Trivy의 `package-lock.json`을 [조건에 따라 부품 집계에서 제외](docs/rules.md#잠금-파일은-언제-제외하나요)합니다. [원본 10개](experiments/generators/npm-inventories.zip) 중 기본 점검에서 차단 없이 검사를 마친 파일이 0.1.1의 4개에서 10개로 늘었습니다.
+
+[공급자 칸은 어떻게 채울까?](docs/component-supplier.md) · [13개 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md)
 
 ## CLI로 검사하기
 
-지원하는 Node.js 버전은 22.x 중 22.22.2 이상, 24.x 중 24.14.1 이상, 또는 25.8.2 이상입니다. 미리 빌드한 `dist/cli.mjs`는 패키지를 추가로 설치하지 않고 실행할 수 있습니다.
+지원하는 Node.js 버전은 22.x 중 22.22.2 이상, 24.x 중 24.14.1 이상, 또는 25.8.2 이상입니다. 경로에 공백이 있으면 따옴표로 감싸세요.
+
+설치한 CLI에서 웹과 같은 기준으로 비교하려면 다음 명령을 실행하세요.
 
 ```sh
-node dist/cli.mjs demo
-node dist/cli.mjs check fixtures/express.redacted.spdx.json
-node dist/cli.mjs check contracts/inputs/supplier.cdx.json --profile skt-example --out review-01
-node dist/cli.mjs check contracts/inputs/supplier.cdx.json --profile skai-2026 --json
+sbom-kr demo --profile skt-example
+sbom-kr demo --profile skai-2026 --json
 ```
 
-마지막 명령은 일부러 공급자 한 곳이 누락된 예제라 종료 코드 1이 정상입니다. `--out`은 아직 없는 새 폴더에 `report.json`과 `request.md`를 만듭니다. 경로에 공백이 있으면 따옴표로 감싸세요.
+두 번째 명령은 공급자 누락 1건을 필수 보완으로 분류하므로 종료 코드 1이 정상입니다.
 
 | 실행 결과 | 해석 |
 |---|---|
@@ -53,6 +75,12 @@ node dist/cli.mjs check contracts/inputs/supplier.cdx.json --profile skai-2026 -
 
 기본값은 `base`입니다. `skt-example`과 `skai-2026`은 공개된 기업 가이드와 한 민간 입찰의 일부 조건을 참고한 예시입니다. **공식 인증이나 실제 반려 판정은 제공하지 않습니다.** [두 기준 비교](docs/component-supplier.md)에서 근거와 예외를 확인하세요.
 
+**ZIP 또는 저장소에서 직접 실행**하려면 최상위 폴더에서 아래 명령을 사용하세요. 별도 설치 없이 동봉된 CLI로 Express 표본을 검사합니다.
+
+```sh
+node dist/cli.mjs check fixtures/express.redacted.spdx.json
+```
+
 ## 무엇을 확인하나요?
 
 - 최상위 제품과 부품을 구분하고 버전, PURL, 공급자, 라이선스, 해시와 참조를 점검합니다.
@@ -60,6 +88,7 @@ node dist/cli.mjs check contracts/inputs/supplier.cdx.json --profile skai-2026 -
 - 배포본과의 일치, 직접·전이 의존성 수집 범위 등은 별도 증빙이 필요합니다. 라이선스 허용 여부, CVE 조회, 원본 무결성과 전체 표준 규격 적합성은 검사하지 않습니다.
 - 대표 위치를 지적 그룹별 최대 10개까지 제공합니다. 실제 필드 값과 사용자의 파일명은 보고서에 넣지 않습니다. 보고서도 반출 전에 검토하세요.
 - 최대 10 MiB, 패키지·부품 1만 개, 관계 5만 개, 깊이 64까지 지원합니다. [입력 제한과 집계 방법](docs/rules.md)을 참고하세요.
+- 구형 GitHub 응답처럼 `sbom` 안에 SPDX 문서 한 개가 들어 있는 JSON도 읽을 수 있습니다.
 
 ## 개발 환경
 
@@ -87,7 +116,13 @@ npm run bench
 - 이 워크플로가 있는 커밋에 새 정식 릴리스 태그를 푸시해야 합니다. 태그는 `v`와 루트 `package.json`의 버전을 합친 값이어야 합니다. 예를 들어 버전이 `0.2.0`이면 `v0.2.0`입니다.
 - 일반 브랜치 푸시, PR, 수동 실행, 기존 태그 변경·삭제로는 게시되지 않습니다. 게시 작업만 `packages: write` 권한을 사용합니다.
 
-게시 후에는 [GitHub Packages 인증](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages)을 마치고 `@cheonan-agent` 스코프를 `https://npm.pkg.github.com`에 연결한 뒤 `npm install -g @cheonan-agent/sbom-kr`로 설치할 수 있습니다.
+[GitHub Packages](https://github.com/cheonan-agent/sbom-kr/pkgs/npm/sbom-kr)를 쓰는 팀은 [레지스트리 인증](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages) 후 아래 명령으로 설치할 수 있습니다. [맨 위의 공개 릴리스 설치 방법](#github-로그인-없이-cli-설치)에는 이 인증이 필요 없습니다.
+
+```sh
+npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.2.0
+```
+
+[Windows·Linux에서 게시된 CLI를 설치해 검증한 기록](https://github.com/cheonan-agent/sbom-kr/actions/runs/52918579249)
 
 ## 자료와 기여
 
