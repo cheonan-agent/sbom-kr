@@ -34,6 +34,16 @@ test('SPDX describes the repository, never the first arbitrary package', () => {
   }
 })
 
+test('SPDX shorthand and explicit relationships identify the same product only once', () => {
+  const doc = spdxDoc()
+  const expected = run(doc)
+  const root = doc.packages[0].SPDXID
+  doc.documentDescribes = [root]
+  assert.deepEqual(run(doc), expected)
+  doc.relationships[0] = {spdxElementId:root, relationshipType:'DESCRIBED_BY', relatedSpdxElement:doc.SPDXID}
+  assert.deepEqual(run(doc), expected)
+})
+
 test('branch labels stay unverified and release evidence is always required', () => {
   const doc = spdxDoc()
   for (const version of ['main', 'master', 'HEAD', 'refs/heads/stable']) {
