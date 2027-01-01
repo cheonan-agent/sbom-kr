@@ -84,6 +84,8 @@ npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-a
 
 [Syft, Trivy, cdxgen and BomLens compared](experiments/generators/README.md) · One npm app yielded 70, 69, 68 and 68 component rows. All four inventories included the same 68 dependencies. See the [measured data](experiments/generators/results/summary.csv), [original outputs](experiments/generators/npm-inventories.zip) and [comparison script](experiments/generators/compare.mjs).
 
+[SPDX document subjects](experiments/spdx-roots/README.md) · We encoded the same product four ways and checked whether sbom-kr kept the same reports and lib4sbom preserved the document-to-product relationship.
+
 sbom-kr reads Trivy’s CycloneDX 1.7 output and [keeps the file records of Syft and Trivy, such as lockfiles, manifests and binaries, out of the component count](docs/rules.md#잠금-파일은-언제-제외하나요). In v0.3.0, all 10 original files finish the default check with exit code 0, up from 4 in 0.1.1. Review supplier information and compare the inventory with the shipped build before sharing.
 
 [Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [v0.3.1 checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.1/SHA256SUMS)
