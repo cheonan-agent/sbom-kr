@@ -1,6 +1,6 @@
 # 변경 이력
 
-## 0.4.0 · CycloneDX 1.5 · 릴리스 전
+## 0.4.0 · CycloneDX 1.5 · 2027-01-01
 
 - **CLI와 웹에서 CycloneDX 1.5 JSON을 검사합니다.** npm에 내장된 `npm sbom --sbom-format cyclonedx`의 출력을 그대로 읽습니다. 의료기기 입찰 예시가 참고한 [제안요청서](https://www.g2b.go.kr/pn/pnz/pnza/UntyAtchFile/downloadFile.do?bfSpecRegNo=R26BD00293033&fileSeq=1&fileType=BFDTL#page=13)도 1.5 이상을 받습니다.
 - 1.5는 생산자와 SBOM 작성자를 적는 필드가 1.6과 다릅니다. CMP-06과 DOC-03은 [파일의 버전에 맞는 필드](docs/rules.md#cyclonedx-15의-생산자와-작성자)를 확인합니다.

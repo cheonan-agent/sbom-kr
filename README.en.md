@@ -2,7 +2,7 @@
 
 Check one SBOM against **four profiles, including CISA 2026**. Compare the findings and generate a Korean follow-up note for each team. Your file stays on your device.
 
-[**Open the web demo**](https://cheonan-agent.github.io/sbom-kr/) · [v0.3.1 release](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.3.1) · [Offline ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.1/sbom-kr-0.3.1.zip) · [한국어](README.md)
+[**Open the web demo**](https://cheonan-agent.github.io/sbom-kr/) · [v0.4.0 release](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.4.0) · [Offline ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/sbom-kr-0.4.0.zip) · [한국어](README.md)
 
 ## Try it in 30 seconds
 
@@ -14,10 +14,10 @@ Click **검토 3건** (3 to review) in the `CMP-06` row to see where to add the 
 
 ### Install the CLI without signing in to GitHub
 
-These commands install v0.3.1 globally and run the same sample. You need npm and Node.js `^22.22.2 || ^24.14.1 || >=25.8.2`.
+These commands install v0.4.0 globally and run the same sample. You need npm and Node.js `^22.22.2 || ^24.14.1 || >=25.8.2`.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.1/sbom-kr-cli-0.3.1.tgz
+npm install -g --ignore-scripts https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/sbom-kr-cli-0.4.0.tgz
 sbom-kr demo --profile cisa-2026
 sbom-kr demo --compare
 ```
@@ -35,7 +35,7 @@ sbom-kr compare sbom.json --out review-01
 
 The second command writes a table (`comparison.md`) and all four reports (`comparison.json`) to a new directory. Add `--out review-02` to a single check to save `report.json` and a Korean follow-up note (`request.md`). Use a new directory name each time.
 
-For offline use, extract the [v0.3.1 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.1/sbom-kr-0.3.1.zip) and open `dist/sbom-kr.html` in Chrome or Edge. You can also run the bundled CLI from the extracted directory.
+For offline use, extract the [v0.4.0 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/sbom-kr-0.4.0.zip) and open `dist/sbom-kr.html` in Chrome or Edge. You can also run the bundled CLI from the extracted directory.
 
 ```sh
 node dist/cli.mjs check fixtures/express.redacted.spdx.json --profile cisa-2026
@@ -75,7 +75,7 @@ The unofficial [CISA 2026 v2.1 field mapping](docs/cisa-2026.md) covers 17 data 
 If your team uses [GitHub Packages](https://github.com/cheonan-agent/sbom-kr/pkgs/npm/sbom-kr), [authenticate to the npm registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry) with package read access, then run this command.
 
 ```sh
-npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.3.1
+npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.4.0
 ```
 
 [Windows and Linux installation tests for v0.3.1](https://github.com/cheonan-agent/sbom-kr/actions/runs/52963064861)
@@ -88,7 +88,7 @@ npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-a
 
 sbom-kr reads Trivy’s CycloneDX 1.7 output and [keeps the file records of Syft and Trivy, such as lockfiles, manifests and binaries, out of the component count](docs/rules.md#잠금-파일은-언제-제외하나요). In v0.3.0, all 10 original files finish the default check with exit code 0, up from 4 in 0.1.1. Review supplier information and compare the inventory with the shipped build before sharing.
 
-[Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [v0.3.1 checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.3.1/SHA256SUMS)
+[Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [v0.4.0 checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/SHA256SUMS)
 
 After installing dependencies, run `npm test` to typecheck, build and run the Node tests. Run `npm run test:web` with Chrome or Edge installed. Set `CHROME_PATH` if necessary. Both suites check the ten original SBOMs across all four profiles and require `tar.exe` on Windows or `unzip` elsewhere. See the [regression results CSV](experiments/generators/results/checks-0.3.1.csv). Run `npm run bench` for a synthetic 5,000-component benchmark.
 
