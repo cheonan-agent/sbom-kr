@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "sbom-kr v0.3 · 공유용 결과 계약 초안",
+  "title": "sbom-kr v0.4 · 공유용 결과 계약 초안",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -38,6 +38,7 @@
     "format": {
       "enum": [
         "SPDX-2.3",
+        "CycloneDX-1.5",
         "CycloneDX-1.6",
         "CycloneDX-1.7"
       ]
@@ -180,7 +181,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(?:/(?:[0-9]+|packages|components|component|metadata|properties|value|name|versionInfo|version|versionRange|isExternal|checksums|hashes|purl|supplier|licenses|licenseDeclared|licenseConcluded|externalRefs|relationships|dependencies|creationInfo|timestamp|created|tools|creators|documentDescribes|SPDXID|bom-ref|ref|dependsOn|externalReferences|url|email|authors|description|downloadLocation|referenceLocator|type|files|services|copyrightText|originator|manufacturer|cpe|signature|lifecycles|swid))*$"
+            "pattern": "^(?:/(?:[0-9]+|packages|components|component|metadata|properties|value|name|versionInfo|version|versionRange|isExternal|checksums|hashes|purl|supplier|licenses|licenseDeclared|licenseConcluded|externalRefs|relationships|dependencies|creationInfo|timestamp|created|tools|creators|documentDescribes|SPDXID|bom-ref|ref|dependsOn|externalReferences|url|email|authors|description|downloadLocation|referenceLocator|type|files|services|copyrightText|originator|manufacturer|manufacture|author|cpe|signature|lifecycles|swid))*$"
           },
           "minItems": 1,
           "maxItems": 10,

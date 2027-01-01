@@ -3,7 +3,7 @@
 // of the identity of a producer from the delivery organization is performed.
 import { object, type Entry, type Inventory } from './adapters.ts'
 import { field, identifier, invalid, known, missing, supplier, unclear } from './fields.ts'
-import type { Doc, Observation, Reason } from './types.ts'
+import type { Doc, Format, Observation, Reason } from './types.ts'
 
 type Result = Observation | undefined
 const manual = (location: string, reason: Reason): Observation => ({state:'manual', location, reason})
@@ -16,23 +16,39 @@ function partyName(value: string) {
   return name
 }
 
-export function producer(entry: Entry, spdx: boolean): Result {
+// A CycloneDX organization or person is an object with a name.
+function party(value: unknown, location: string): Result {
+  return object(value) ? known(value.name, location + '/name') :
+    value === undefined ? missing(location) : invalid(location)
+}
+
+// Pass metadata.manufacture for the product only.
+export function producer(entry: Entry, format: Format, manufacture?: unknown): Result {
   const {data, path} = entry
-  const loc = path + (spdx ? '/originator' : '/manufacturer')
+  const spdx = format === 'SPDX-2.3'
   let issue: Result
   if (spdx) {
+    const loc = path + '/originator'
     const origin = data.originator
     issue = typeof origin === 'string' ? known(partyName(origin), loc) : field(origin, loc)
     if (!issue && !/^(?:Organization|Person):/i.test(origin.trim())) issue = unclear(loc)
+  } else if (format === 'CycloneDX-1.5') {
+    // 1.5 has one string here, and the metadata can name the maker of the product.
+    // 1.6 deprecated both in favor of manufacturer and authors, which 1.5 lacks.
+    issue = known(data.author, path + '/author')
+    if (issue && manufacture !== undefined) {
+      const problem = party(manufacture, '/metadata/manufacture')
+      if (!problem) return
+      if (issue.state === 'missing') issue = problem
+    }
   } else {
-    issue = object(data.manufacturer) ? known(data.manufacturer.name, loc + '/name') :
-      data.manufacturer === undefined ? missing(loc) : invalid(loc)
+    issue = party(data.manufacturer, path + '/manufacturer')
     if (data.authors !== undefined) {
       if (!Array.isArray(data.authors) && issue) issue = invalid(path + '/authors')
       else if (issue) {
         for (const [i, person] of data.authors.entries()) {
           const at = path + '/authors/' + i
-          const problem = object(person) ? known(person.name, at + '/name') : invalid(at)
+          const problem = party(person, at)
           if (!problem) return
           if (issue.state === 'missing') issue = problem
         }
@@ -104,7 +120,8 @@ export function identification(entry: Entry, spdx: boolean): Result {
 const defaultCreators: Record<string, string> = { syft: 'anchore, inc', trivy: 'aquasecurity' }
 
 // Do not take the existence of a tool entry itself as evidence of authorship.
-export function author(doc: Doc, spdx: boolean): Result {
+export function author(doc: Doc, format: Format): Result {
+  const spdx = format === 'SPDX-2.3'
   const loc = spdx ? '/creationInfo/creators' : '/metadata/authors'
   const tools = new Set<string>()
   function normalized(value: string) { return value.trim().toLowerCase().replace(/\s+/g, ' ') }
@@ -152,7 +169,8 @@ export function author(doc: Doc, spdx: boolean): Result {
         for (const sep of [' ', '-', '@']) tools.add(name + sep + normalized(t.version))
       }
     }
-    if (meta.manufacturer !== undefined) {
+    // New in 1.6. The manufacture of 1.5 is the maker of the product, not of the SBOM.
+    if (meta.manufacturer !== undefined && format !== 'CycloneDX-1.5') {
       if (!object(meta.manufacturer)) issue = invalid('/metadata/manufacturer')
       else if (candidate(meta.manufacturer.name, '/metadata/manufacturer/name')) return
     }

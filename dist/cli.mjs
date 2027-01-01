@@ -1551,22 +1551,33 @@ function partyName(value) {
   if (at >= 0 && name.endsWith(")") && name.includes("@", at)) return name.slice(0, at).trim();
   return name;
 }
-function producer(entry, spdx) {
+function party(value, location) {
+  return object(value) ? known(value.name, location + "/name") : value === void 0 ? missing(location) : invalid(location);
+}
+function producer(entry, format, manufacture) {
   const { data, path } = entry;
-  const loc = path + (spdx ? "/originator" : "/manufacturer");
+  const spdx = format === "SPDX-2.3";
   let issue;
   if (spdx) {
+    const loc = path + "/originator";
     const origin = data.originator;
     issue = typeof origin === "string" ? known(partyName(origin), loc) : field(origin, loc);
     if (!issue && !/^(?:Organization|Person):/i.test(origin.trim())) issue = unclear(loc);
+  } else if (format === "CycloneDX-1.5") {
+    issue = known(data.author, path + "/author");
+    if (issue && manufacture !== void 0) {
+      const problem = party(manufacture, "/metadata/manufacture");
+      if (!problem) return;
+      if (issue.state === "missing") issue = problem;
+    }
   } else {
-    issue = object(data.manufacturer) ? known(data.manufacturer.name, loc + "/name") : data.manufacturer === void 0 ? missing(loc) : invalid(loc);
+    issue = party(data.manufacturer, path + "/manufacturer");
     if (data.authors !== void 0) {
       if (!Array.isArray(data.authors) && issue) issue = invalid(path + "/authors");
       else if (issue) {
         for (const [i, person] of data.authors.entries()) {
           const at = path + "/authors/" + i;
-          const problem = object(person) ? known(person.name, at + "/name") : invalid(at);
+          const problem = party(person, at);
           if (!problem) return;
           if (issue.state === "missing") issue = problem;
         }
@@ -1626,7 +1637,8 @@ function identification(entry, spdx) {
   return purl.state === "missing" ? fallback ?? purl : purl;
 }
 var defaultCreators = { syft: "anchore, inc", trivy: "aquasecurity" };
-function author(doc, spdx) {
+function author(doc, format) {
+  const spdx = format === "SPDX-2.3";
   const loc = spdx ? "/creationInfo/creators" : "/metadata/authors";
   const tools = /* @__PURE__ */ new Set();
   function normalized(value) {
@@ -1684,7 +1696,7 @@ function author(doc, spdx) {
         for (const sep of [" ", "-", "@"]) tools.add(name + sep + normalized(t.version));
       }
     }
-    if (meta.manufacturer !== void 0) {
+    if (meta.manufacturer !== void 0 && format !== "CycloneDX-1.5") {
       if (!object(meta.manufacturer)) issue = invalid("/metadata/manufacturer");
       else if (candidate(meta.manufacturer.name, "/metadata/manufacturer/name")) return;
     }
@@ -1779,7 +1791,7 @@ function evaluate(doc, format, profile, inventory2 = inventoryFor(doc, format)) 
   emit("EVD-01", "release", { state: "manual", reason: "release_evidence", location: "" });
   if (!components.length) emit("EVD-01", "build", missing(spdx ? "/packages" : "/components"));
   if (cisa) {
-    emit("DOC-03", "release", author(doc, spdx));
+    emit("DOC-03", "release", author(doc, format));
     emit("DOC-04", "build", context(doc, spdx));
     emit("DOC-05", "release", revision(doc, spdx));
     emit("DOC-06", "security", signature(doc, spdx));
@@ -1789,7 +1801,7 @@ function evaluate(doc, format, profile, inventory2 = inventoryFor(doc, format)) 
   for (const component of target ? [target, ...components] : components) {
     if (component !== target) emit("CMP-01", "build", identity(component, format));
     if (cisa) {
-      emit("CMP-06", "supplier", producer(component, spdx));
+      emit("CMP-06", "supplier", producer(component, format, component === target ? doc.metadata?.manufacture : void 0));
       emit("CMP-07", "build", identification(component, spdx));
     } else {
       const purl = identifier(component, spdx);
@@ -1813,6 +1825,7 @@ var MAX_DEPTH = 64;
 var MAX_COMPLEXITY = 1e6;
 var MAX_COMPONENTS = 1e4;
 var MAX_RELATIONS = 5e4;
+var CYCLONEDX = /* @__PURE__ */ new Map([["1.5", "CycloneDX-1.5"], ["1.6", "CycloneDX-1.6"], ["1.7", "CycloneDX-1.7"]]);
 function decode(input) {
   if (typeof input === "string") {
     if (input.length > MAX_BYTES || new TextEncoder().encode(input).length > MAX_BYTES) {
@@ -1954,9 +1967,10 @@ function parseInput(input) {
     return { doc, format: "SPDX-2.3" };
   }
   if (doc.bomFormat === "CycloneDX") {
-    if (doc.specVersion !== "1.6" && doc.specVersion !== "1.7") throw new InputError("VERSION");
+    const format = CYCLONEDX.get(doc.specVersion);
+    if (!format) throw new InputError("VERSION");
     checkCyclone(doc);
-    return { doc, format: doc.specVersion === "1.7" ? "CycloneDX-1.7" : "CycloneDX-1.6" };
+    return { doc, format };
   }
   throw new InputError("FORMAT");
 }
@@ -2006,7 +2020,7 @@ var PUBLIC_KEYS = /* @__PURE__ */ new Set([
   "services",
   "copyrightText"
 ]);
-var POLICY_KEYS = /* @__PURE__ */ new Set(["originator", "manufacturer", "cpe", "signature", "lifecycles", "swid"]);
+var POLICY_KEYS = /* @__PURE__ */ new Set(["originator", "manufacturer", "manufacture", "author", "cpe", "signature", "lifecycles", "swid"]);
 function safeLocation(path) {
   if (!path.startsWith("/")) return "";
   const safe = [];
@@ -2121,8 +2135,8 @@ function inspectPrivacy(doc) {
 }
 
 // packages/core/src/index.ts
-var VERSION = "0.3.1";
-var POLICY_VERSION = "0.3.1";
+var VERSION = "0.4.0";
+var POLICY_VERSION = "0.4.0";
 var errors = {
   SIZE: "파일 크기가 10 MiB를 초과했습니다.",
   UTF8: "UTF-8 인코딩으로 다시 저장하세요.",
@@ -2133,8 +2147,8 @@ var errors = {
   COMPONENTS: "패키지 또는 구성요소는 10,000개까지 지원합니다.",
   RELATIONS: "관계는 50,000개까지 지원합니다.",
   STRUCTURE: "SBOM 필드의 형식이나 배열 구조를 확인하세요.",
-  FORMAT: "SPDX 2.3 또는 CycloneDX 1.6·1.7 JSON 파일을 선택하세요.",
-  VERSION: "이 버전은 지원하지 않습니다. SPDX 2.3 또는 CycloneDX 1.6·1.7 JSON을 사용하세요.",
+  FORMAT: "SPDX 2.3 또는 CycloneDX 1.5·1.6·1.7 JSON 파일을 선택하세요.",
+  VERSION: "이 버전은 지원하지 않습니다. SPDX 2.3 또는 CycloneDX 1.5·1.6·1.7 JSON을 사용하세요.",
   WRAPPER: "sbom 래퍼 안에 SPDX 문서 한 개만 포함하세요.",
   NOT_READY: "생성 대기 응답입니다. GitHub에서 완성된 SBOM 파일을 내려받으세요.",
   PRIVACY_LIMIT: "공개 전 검토 대상이 50,000건을 초과했습니다.",
@@ -2559,7 +2573,7 @@ var help = [
   "  -h, --help         도움말",
   "  --version          버전",
   "",
-  "지원 형식  SPDX 2.3 JSON, CycloneDX 1.6·1.7 JSON (최대 10 MiB)",
+  "지원 형식  SPDX 2.3 JSON, CycloneDX 1.5·1.6·1.7 JSON (최대 10 MiB)",
   "종료 코드  0 차단 없음 · 1 차단 항목 있음 · 2 입력 또는 실행 오류",
   "비교 시 한 기준에서라도 차단 항목이 있으면 1을 반환합니다.",
   "미확인 항목은 담당자가 검토해 주세요. 이 도구는 공식 인증을 제공하지 않습니다."

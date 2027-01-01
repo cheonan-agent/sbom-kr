@@ -5,6 +5,8 @@ const MAX_DEPTH = 64
 const MAX_COMPLEXITY = 1_000_000
 const MAX_COMPONENTS = 10_000
 const MAX_RELATIONS = 50_000
+// A Map compares strictly. An object would also accept the number 1.5.
+const CYCLONEDX = new Map<unknown, Format>([['1.5', 'CycloneDX-1.5'], ['1.6', 'CycloneDX-1.6'], ['1.7', 'CycloneDX-1.7']])
 
 function decode(input: string | Uint8Array): string {
   if (typeof input === 'string') {
@@ -161,9 +163,10 @@ export function parseInput(input: string | Uint8Array): { doc: Doc; format: Form
     return { doc, format: 'SPDX-2.3' }
   }
   if (doc.bomFormat === 'CycloneDX') {
-    if (doc.specVersion !== '1.6' && doc.specVersion !== '1.7') throw new InputError('VERSION')
+    const format = CYCLONEDX.get(doc.specVersion)
+    if (!format) throw new InputError('VERSION')
     checkCyclone(doc)
-    return { doc, format: doc.specVersion === '1.7' ? 'CycloneDX-1.7' : 'CycloneDX-1.6' }
+    return { doc, format }
   }
   throw new InputError('FORMAT')
 }
