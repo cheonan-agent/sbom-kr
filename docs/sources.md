@@ -1,6 +1,6 @@
 # 검사 기준의 근거 문서
 
-**검토일 2026-12-31 · sbom-kr 0.3.1**
+**검토일 2027-01-01 · sbom-kr 0.4.0**
 
 검사 규칙과 대응표의 출처, 참고한 쪽, 확인한 파일을 기록했습니다. 이 저장소의 Apache-2.0 라이선스는 외부 문서에 일괄 적용되지 않습니다. 원문과 이용 조건은 각 발행 기관의 링크에서 확인하세요.
 
@@ -35,7 +35,7 @@ Windows PowerShell에서는 `Get-FileHash 파일이름.pdf`, Linux에서는 `sha
 | [국가정보원 발표를 다룬 2026-09-20 보도](https://zdnet.co.kr/view/?no=20260920154521) | [공공 분야 계획](nis-2024.md#공공-분야-추진-일정과-적용-범위) 중 2027년 상반기 시범사업과 지침 개정 계획 |
 | [SK텔레콤 SBOM 제출 요구사항](https://sktelecom.github.io/guide/supply-chain/for-suppliers/requirements/) 2026-12-29 수정본, [BomLens 검사 기준](https://sktelecom.github.io/bomlens/guides/supplier-sbom/) | `skt-example` 정책 |
 | [SPDX 2.3.1 패키지 정보](https://spdx.github.io/spdx-spec/v2.3.1/package-information/), [JSON 스키마](https://github.com/spdx/spdx-spec/blob/v2.3.1/schemas/spdx-schema.json) | 필드 이름과 뜻 |
-| CycloneDX JSON 참조 [1.6](https://cyclonedx.org/docs/1.6/json/)·[1.7](https://cyclonedx.org/docs/1.7/json/), JSON 스키마 [1.6](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json)·[1.7](https://github.com/CycloneDX/specification/blob/1.7/schema/bom-1.7.schema.json) | 필드 이름과 뜻 |
+| CycloneDX JSON 참조 [1.5](https://cyclonedx.org/docs/1.5/json/)·[1.6](https://cyclonedx.org/docs/1.6/json/)·[1.7](https://cyclonedx.org/docs/1.7/json/), JSON 스키마 [1.5](https://github.com/CycloneDX/specification/blob/1.5/schema/bom-1.5.schema.json)·[1.6](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json)·[1.7](https://github.com/CycloneDX/specification/blob/1.7/schema/bom-1.7.schema.json) | 필드 이름과 뜻 |
 
 제안요청서 표지의 발주계획번호는 `R26DD20913355`입니다. 나라장터 다운로드 주소의 사전규격등록번호와 구분하세요. `skai-2026`은 13~14쪽 요구사항 중 일부만 반영합니다. 바이너리 대조와 취약점 분석 등은 별도 증빙이 필요합니다.
 

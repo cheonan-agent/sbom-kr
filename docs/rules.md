@@ -1,10 +1,10 @@
 # sbom-kr 검사 기준과 종료 코드
 
-**0.3.1 · 검토일 2026-12-31 · 비공식 참고용**
+**0.4.0 · 검토일 2027-01-01 · 비공식 참고용**
 
 이 문서에서 ‘차단’은 해당 정책에서 CLI가 종료 코드 1을 반환한다는 뜻입니다. 납품처가 내리는 승인·반려 결과는 별도로 확인하세요. 전체 20개 규칙 중 `base`와 `skt-example`은 각각 12개, `skai-2026`은 13개, `cisa-2026`은 17개를 적용합니다.
 
-입력은 SPDX 2.3과 CycloneDX 1.6·[1.7](https://cyclonedx.org/docs/1.7/json/) JSON입니다. 아래 규칙에 필요한 필드를 검사합니다. 전체 표준 스키마 적합성 검증은 별도로 진행하세요.
+입력은 SPDX 2.3과 CycloneDX [1.5](https://cyclonedx.org/docs/1.5/json/)·1.6·[1.7](https://cyclonedx.org/docs/1.7/json/) JSON입니다. SK텔레콤 안내가 함께 받는 CycloneDX 1.3·1.4는 지원하지 않습니다. 아래 규칙에 필요한 필드를 검사합니다. 전체 표준 스키마 적합성 검증은 별도로 진행하세요.
 
 ## 어떤 정책을 고를까요?
 
@@ -90,15 +90,28 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 
 | 규칙 | 확인하는 내용과 후속 조치 |
 |---|---|
-| DOC-03 | SPDX의 `Person`·`Organization`, CycloneDX의 `metadata.authors`·`metadata.manufacturer`에서 작성자 이름을 찾습니다. 생성 도구나 그 제조사의 이름과 겹치면 실제 작성자를 확인하세요. 작성자를 지정하지 않으면 Syft·Trivy의 SPDX와 cdxgen의 CycloneDX는 제조사를 작성자로 적습니다. |
+| DOC-03 | SPDX의 `Person`·`Organization`, CycloneDX의 `metadata.authors`와 1.6부터 있는 `metadata.manufacturer`에서 작성자 이름을 찾습니다. 생성 도구나 그 제조사의 이름과 겹치면 실제 작성자를 확인하세요. 작성자를 지정하지 않으면 Syft·Trivy의 SPDX와 cdxgen의 CycloneDX는 제조사를 작성자로 적습니다. |
 | DOC-04 | CycloneDX의 `metadata.lifecycles`에서 `pre-build`, `build`, `post-build`를 찾습니다. 그 밖의 표준 단계, 사용자 정의 이름, SPDX는 생성 기록과 대조하세요. |
 | DOC-05 | CycloneDX 최상위 `version`에 양의 정수를 기재했는지 확인합니다. SPDX는 별도 개정 이력으로 확인하세요. |
 | DOC-06 | CycloneDX 최상위 `signature`가 있으면 비어 있지 않은 객체인지 확인합니다. 서명의 유효성과 작성자 신원은 검증하지 않습니다. 내장 또는 별도 서명을 담당자가 검증하세요. |
-| CMP-06 | SPDX의 `originator`, CycloneDX의 `manufacturer`·`authors`에서 생산자 이름을 찾습니다. 공급자만 기재돼 있다면 실제 생산자와 같은지 확인하세요. |
+| CMP-06 | SPDX의 `originator`, CycloneDX의 `manufacturer`·`authors`에서 생산자 이름을 찾습니다. [1.5에서는 `author`](#cyclonedx-15의-생산자와-작성자)를 봅니다. 공급자만 기재돼 있다면 실제 생산자와 같은지 확인하세요. |
 | CMP-07 | PURL 또는 CPE의 기본 형식을 확인합니다. CPE만 있어도 형식이 맞으면 지적하지 않습니다. 사전 등록 여부나 식별자의 완전성은 별도로 검토하세요. |
 | REL-02 | 집계된 부품이 있는데 서로 다른 제품·부품 ID를 잇는 의존 관계를 한 건도 찾지 못하면 확인을 요청합니다. 관계가 하나 있어도 전이 의존성까지 모두 담겼는지는 빌드 기록과 대조하세요. |
 
 [CISA 원문의 17개 필드](cisa-2026.md)와 이 정책의 17개 규칙은 집계 방식이 다릅니다. 예를 들어 DOC-02는 시각과 도구 이름·버전을 함께 검사하고 SHR-01~03은 프로젝트가 추가한 공개 전 점검입니다.
+
+#### CycloneDX 1.5의 생산자와 작성자
+
+생산자와 작성자를 적는 필드는 1.6에서 바뀌었습니다. 검사기는 파일의 `specVersion`에 맞는 필드에서 이름을 찾습니다.
+
+| 찾는 이름 | CycloneDX 1.5 | CycloneDX 1.6·1.7 |
+|---|---|---|
+| 부품 생산자 · CMP-06 | `author` | `manufacturer`, `authors` |
+| 제품 생산자 · CMP-06 | `metadata.component`의 `author` 또는 `metadata.manufacture` | `metadata.component`의 `manufacturer`, `authors` |
+| SBOM 작성자 · DOC-03 | `metadata.authors` | `metadata.authors`, `metadata.manufacturer` |
+
+- **이름이 비슷한 두 필드를 구분하세요.** `metadata.manufacture`는 제품을 만든 조직이고, 1.6에 생긴 `metadata.manufacturer`는 SBOM을 만든 조직입니다.
+- `author`와 `metadata.manufacture`는 1.6부터 사용 중단이 권고된 필드입니다. 1.6·1.7 파일에서는 생산자로 보지 않습니다. 1.5 파일의 `specVersion`만 고쳐 쓰면 적혀 있던 생산자가 미기재로 나오므로 필드도 함께 옮기세요.
 
 ### CMP-01 · CMP-02 · CMP-03
 
@@ -110,7 +123,7 @@ node dist/cli.mjs compare sbom.json --out comparison-results
 #### 외부 부품의 버전 범위
 
 - [CycloneDX 1.7의 외부 부품](https://cyclonedx.org/docs/1.7/json/#components_items_versionRange)에 `isExternal: true`가 있고 `version` 없이 `versionRange`만 기재된 경우가 있습니다. 이름이 있고 범위가 `vers:npm/>=2.0.0|<5.0.0` 같은 기본 형식에 맞으면 CMP-01을 수동 확인으로 남깁니다. 실제 운영 환경에서 사용한 버전을 대조하세요. 범위의 유효성을 생태계별로 검증하지는 않습니다.
-- 1.7 부품에 `version`과 `versionRange`를 함께 기재하거나 범위 형식이 잘못되면 차단합니다. 일반 부품 또는 1.6 문서에서 정확한 버전을 생략하고 범위만 기록해도 차단합니다.
+- 1.7 부품에 `version`과 `versionRange`를 함께 기재하거나 범위 형식이 잘못되면 차단합니다. 일반 부품 또는 1.5·1.6 문서에서 정확한 버전을 생략하고 범위만 기록해도 차단합니다.
 - 최상위 제품(`metadata.component`)을 외부 부품으로 표시한 경우 DOC-01의 오류로 처리합니다.
 
 ### CMP-04 · CMP-05

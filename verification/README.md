@@ -1,5 +1,14 @@
 # sbom-kr · 실제 파일 검증 기록
 
+## 0.4.0 개발판 · CycloneDX 1.5
+
+2027-01-01, Linux x64(WSL2), Node.js 24.16.0, Chrome Headless Shell 161.0.8219.4에서 검증했습니다. [바뀐 내용](../CHANGELOG.md) · [1.5의 필드 차이](../docs/rules.md#cyclonedx-15의-생산자와-작성자)
+
+- `npm test` 94개와 `npm run test:web`이 통과했습니다. 1.5 표본을 더한 웹 테스트에서 개별 보고서 48건과 비교 보고서 13건이 CLI와 일치했습니다. 외부 요청과 브라우저 오류는 0건이었습니다.
+- [생성기 실험](../experiments/generators/README.md)의 npm 입력 두 개와 이 저장소의 잠금 파일·설치된 패키지로 1.5 파일 8개를 만들었습니다. npm 11.13.0으로 3개, Syft 1.58.0으로 3개, cdxgen 12.9.5로 2개입니다. 모두 [공식 1.5 스키마](https://github.com/CycloneDX/specification/blob/1.5/schema/bom-1.5.schema.json)에 맞았습니다. 0.3.1은 모두 거부했고 0.4.0은 모두 읽었습니다. 이 파일들은 저장소에 넣지 않았습니다.
+- 위 8개의 버전 표기만 1.6으로 바꿔 다시 검사하면 CMP-06만 달라졌습니다. 설치된 패키지를 읽은 `npm sbom` 파일에서는 제품과 부품 13개 중 8개의 생산자가 `author`에 있었습니다. 1.6의 필드만 찾았다면 13개가 모두 미기재로 나왔을 것입니다.
+- 생성기 원본 10개의 결과는 [0.3.1 기록](../experiments/generators/results/checks-0.3.1.csv)과 같습니다. 무작위로 바꾼 SPDX 2.3과 CycloneDX 1.6·1.7 문서 약 23만 개도 0.3.1과 결과가 같았습니다. 이 중 약 10만 개는 두 버전 모두 같은 입력 오류로 끝났습니다.
+
 ## 0.3.1 개발판 · 판정 오류 수정
 
 2026-12-31, Linux x64(WSL2), Node.js 24.16.0, Chrome Headless Shell 161.0.8219.4에서 검증했습니다. [파일별 결과 CSV](../experiments/generators/results/checks-0.3.1.csv) · [바뀐 판정](../CHANGELOG.md)
