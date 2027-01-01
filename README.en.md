@@ -86,6 +86,8 @@ npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-a
 
 [SPDX document subjects](experiments/spdx-roots/README.md) · We encoded the same product four ways and checked whether sbom-kr kept the same reports and lib4sbom preserved the document-to-product relationship.
 
+[CycloneDX service tools](experiments/cyclonedx-tools/README.md) · We changed only the generator metadata in eight files and checked how lib4sbom reads the inventory and when sbom-kr flags the author for review.
+
 sbom-kr reads Trivy’s CycloneDX 1.7 output and [keeps the file records of Syft and Trivy, such as lockfiles, manifests and binaries, out of the component count](docs/rules.md#잠금-파일은-언제-제외하나요). In v0.3.0, all 10 original files finish the default check with exit code 0, up from 4 in 0.1.1. Review supplier information and compare the inventory with the shipped build before sharing.
 
 [Test evidence](verification/README.md) · [Rules](docs/rules.md) · [Security](SECURITY.md) · [v0.4.0 checksums](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/SHA256SUMS)

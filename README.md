@@ -49,6 +49,8 @@ Express 표본은 연락처가 든 저작권 필드 세 곳을 교체한 [재현
 
 **[SPDX 제품 식별 실험](experiments/spdx-roots/README.md)** · 같은 제품을 네 가지 방식으로 지정했을 때 sbom-kr의 판정이 유지되는지, lib4sbom이 문서와 제품의 연결을 빠짐없이 읽는지 비교했습니다.
 
+**[CycloneDX 생성 도구 실험](experiments/cyclonedx-tools/README.md)** · 파일 8개에서 생성 도구만 서비스로 바꿔 lib4sbom이 부품과 의존 관계를 보존하는지, sbom-kr의 작성자 검토 결과가 언제 달라지는지 확인했습니다.
+
 sbom-kr은 Trivy의 CycloneDX 1.7을 읽고 Syft와 Trivy가 기록한 잠금 파일·매니페스트·실행 파일 항목을 [조건에 따라 부품 집계에서 제외](docs/rules.md#잠금-파일은-언제-제외하나요)합니다. [생성 원본 10개](experiments/generators/npm-inventories.zip) 중 기본 점검에서 차단 없이 검사를 마친 파일은 0.1.1에서 4개, [0.3.0에서 10개](experiments/generators/results/checks-0.3.0.csv)였습니다.
 
 [공급자 칸은 어떻게 채울까?](docs/component-supplier.md) · [검사 규칙](docs/rules.md) · [NIS 20개 항목 대응표](docs/nis-2024.md) · [CISA 17개 필드 대응표](docs/cisa-2026.md)

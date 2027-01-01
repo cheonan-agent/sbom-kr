@@ -1,5 +1,9 @@
 # sbom-kr · 실제 파일 검증 기록
 
+## CycloneDX 생성 도구와 부품 목록 보존
+
+2027-01-01 · [lib4sbom과 교차 검증한 방법 및 CSV](../experiments/cyclonedx-tools/README.md). 생성 도구를 서비스로만 표시한 변형본 8개에서 lib4sbom 수정안은 원본의 부품 426개와 의존 관계 631개를 모두 읽었습니다. sbom-kr 0.4.0의 정책별 보고서 32쌍 중 28쌍은 같았고 4쌍은 작성자 검토 항목만 달라졌습니다.
+
 ## 0.4.0 개발판 · CycloneDX 1.5
 
 2027-01-01, Linux x64(WSL2), Node.js 24.16.0, Chrome Headless Shell 161.0.8219.4에서 검증했습니다. [바뀐 내용](../CHANGELOG.md) · [1.5의 필드 차이](../docs/rules.md#cyclonedx-15의-생산자와-작성자)
