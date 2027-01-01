@@ -26,7 +26,7 @@ The CISA check exits with `0`. **Exit code `1` is expected for the comparison** 
 
 ### Check your own file
 
-Drop an SPDX 2.3 or CycloneDX 1.6 or 1.7 JSON file into the checker, or replace `sbom.json` with your local file path.
+Drop an SPDX 2.3 or CycloneDX 1.5, 1.6 or 1.7 JSON file into the checker, or replace `sbom.json` with your local file path. CycloneDX 1.5, which npm’s built-in `npm sbom --sbom-format cyclonedx` writes, needs sbom-kr 0.4.0 or later.
 
 ```sh
 sbom-kr check sbom.json --profile cisa-2026

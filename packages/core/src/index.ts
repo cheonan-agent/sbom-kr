@@ -3,16 +3,16 @@ import { parseInput } from './input.ts'
 import { inspectPrivacy, safeLocation } from './privacy.ts'
 import { appliedRules, PROFILES, InputError, type Flag, type Finding, type Profile, type Report, type Comparison, type ReportHeader } from './types.ts'
 
-export const VERSION = '0.3.1'
-export const POLICY_VERSION = '0.3.1'
+export const VERSION = '0.4.0'
+export const POLICY_VERSION = '0.4.0'
 
 const errors: Record<string, string> = {
   SIZE:'파일 크기가 10 MiB를 초과했습니다.', UTF8:'UTF-8 인코딩으로 다시 저장하세요.',
   JSON:'JSON 구문을 확인하세요.', DUPLICATE_KEY:'같은 객체에 중복된 키가 있습니다.',
   DEPTH:'JSON 중첩은 64단계까지 지원합니다.', COMPLEXITY:'JSON의 구조가 처리 한도를 넘었습니다.',
   COMPONENTS:'패키지 또는 구성요소는 10,000개까지 지원합니다.', RELATIONS:'관계는 50,000개까지 지원합니다.',
-  STRUCTURE:'SBOM 필드의 형식이나 배열 구조를 확인하세요.', FORMAT:'SPDX 2.3 또는 CycloneDX 1.6·1.7 JSON 파일을 선택하세요.',
-  VERSION:'이 버전은 지원하지 않습니다. SPDX 2.3 또는 CycloneDX 1.6·1.7 JSON을 사용하세요.',
+  STRUCTURE:'SBOM 필드의 형식이나 배열 구조를 확인하세요.', FORMAT:'SPDX 2.3 또는 CycloneDX 1.5·1.6·1.7 JSON 파일을 선택하세요.',
+  VERSION:'이 버전은 지원하지 않습니다. SPDX 2.3 또는 CycloneDX 1.5·1.6·1.7 JSON을 사용하세요.',
   WRAPPER:'sbom 래퍼 안에 SPDX 문서 한 개만 포함하세요.',
   NOT_READY:'생성 대기 응답입니다. GitHub에서 완성된 SBOM 파일을 내려받으세요.',
   PRIVACY_LIMIT:'공개 전 검토 대상이 50,000건을 초과했습니다.',

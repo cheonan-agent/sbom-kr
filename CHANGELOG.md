@@ -1,5 +1,12 @@
 # 변경 이력
 
+## 0.4.0 · CycloneDX 1.5 · 릴리스 전
+
+- **CLI와 웹에서 CycloneDX 1.5 JSON을 검사합니다.** npm에 내장된 `npm sbom --sbom-format cyclonedx`의 출력을 그대로 읽습니다. 의료기기 입찰 예시가 참고한 [제안요청서](https://www.g2b.go.kr/pn/pnz/pnza/UntyAtchFile/downloadFile.do?bfSpecRegNo=R26BD00293033&fileSeq=1&fileType=BFDTL#page=13)도 1.5 이상을 받습니다.
+- 1.5는 생산자와 SBOM 작성자를 적는 필드가 1.6과 다릅니다. CMP-06과 DOC-03은 [파일의 버전에 맞는 필드](docs/rules.md#cyclonedx-15의-생산자와-작성자)를 확인합니다.
+- SPDX 2.3과 CycloneDX 1.6·1.7의 판정은 그대로입니다.
+- [보고서 스키마](contracts/README.md#040-보고서-연동)의 `format`과 위치에 1.5에서 쓰는 값을 추가했습니다. 스키마를 고정해 둔 CI는 새 스키마를 함께 적용하세요.
+
 ## 0.3.1 · 오차단과 인증정보 누락 수정 · 2026-12-31
 
 - **npm이 아닌 프로젝트의 SBOM을 잘못 차단하던 문제를 고쳤습니다.** Syft와 Trivy는 패키지를 찾은 잠금 파일, 매니페스트, JAR, 실행 파일도 한 행으로 기록합니다. 이런 [파일 항목](docs/rules.md#잠금-파일은-언제-제외하나요)을 생태계와 관계없이 부품 집계에서 뺍니다. 파일 안의 패키지, 참조 오류, 민감정보는 계속 검사합니다.

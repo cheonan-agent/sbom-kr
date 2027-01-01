@@ -57,7 +57,7 @@ test('lockfile-only input retains graph and privacy blocks without creating comp
 test('comparison rejects invalid inputs without emitting partial reports', () => {
   for (const [text, code] of [
     ['{"PRIVATE_MARKER":', 'JSON'],
-    ['{"bomFormat":"CycloneDX","specVersion":"1.5"}', 'VERSION'],
+    ['{"bomFormat":"CycloneDX","specVersion":"1.4"}', 'VERSION'],
     ['{"sbom":1,"sbom":2}', 'DUPLICATE_KEY'],
   ]) {
     assert.throws(() => compare(text), e =>

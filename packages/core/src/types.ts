@@ -1,7 +1,7 @@
 export type Doc = Record<string, any>
 export const PROFILES = ['base', 'skt-example', 'skai-2026', 'cisa-2026'] as const
 export type Profile = (typeof PROFILES)[number]
-export type Format = 'SPDX-2.3' | 'CycloneDX-1.6' | 'CycloneDX-1.7'
+export type Format = 'SPDX-2.3' | 'CycloneDX-1.5' | 'CycloneDX-1.6' | 'CycloneDX-1.7'
 export const RULES = [
   'CMP-01','CMP-02','CMP-03','CMP-04','CMP-05','CMP-06','CMP-07',
   'DOC-01','DOC-02','DOC-03','DOC-04','DOC-05','DOC-06',

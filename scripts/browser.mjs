@@ -140,9 +140,13 @@ try{
   if(process.env.SBOM_KR_CDX)files.push(process.env.SBOM_KR_CDX)
   for(const file of files) await compareProfiles(file)
   const originals=generatorFixtures()
+  // None of the originals is CycloneDX 1.5, which names a producer in a different field.
+  const older={...JSON.parse(readFileSync('contracts/inputs/supplier.cdx.json','utf8')),specVersion:'1.5'}
+  older.components[1].author='Example developers'
+  const samples=[...originals,{name:'supplier-1.5.cdx.json',bytes:JSON.stringify(older)}]
   const dir=mkdtempSync(resolve(tmpdir(),'sbom-kr-web-'))
   try{
-    for(const {name,bytes} of originals){
+    for(const {name,bytes} of samples){
       const path=resolve(dir,name)
       writeFileSync(path,bytes,{flag:'wx'})
       try{await compareProfiles(path)}finally{unlinkSync(path)}
@@ -199,7 +203,7 @@ try{
   assert.equal(errors.length,0)
   assert.equal(attempts.length,0)
   console.log(JSON.stringify({browser:browser.version(),offline:true,externalRequests:0,errors:0,
-    webCliPairs:(files.length+originals.length)*profiles.length,generatorPairs:originals.length*profiles.length,
-    comparisons:files.length+originals.length+1,generatorComparisons:originals.length,drillDown:true,
+    webCliPairs:(files.length+samples.length)*profiles.length,generatorPairs:originals.length*profiles.length,
+    comparisons:files.length+samples.length+1,generatorComparisons:originals.length,drillDown:true,
     exampleChecks:4,profileSwitch:true,recipientDownload:true,dragAndDrop:true,viewportWidths:6,reset:true,malformedInput:true}))
 } finally { await browser.close() }

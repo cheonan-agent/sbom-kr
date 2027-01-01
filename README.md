@@ -26,7 +26,7 @@ sbom-kr demo --compare
 
 ### 내 SBOM 검사하기
 
-[GitHub에서 SBOM을 내려받아](docs/github-export.md) 웹 검사기에 끌어다 놓거나, 아래 `sbom.json`을 실제 파일 경로로 바꿔 실행하세요. SPDX 2.3과 CycloneDX 1.6·1.7 JSON을 지원합니다.
+[GitHub에서 SBOM을 내려받아](docs/github-export.md) 웹 검사기에 끌어다 놓거나, 아래 `sbom.json`을 실제 파일 경로로 바꿔 실행하세요. SPDX 2.3과 CycloneDX 1.5·1.6·1.7 JSON을 지원합니다. CycloneDX 1.5는 0.4.0부터 읽습니다. npm에 내장된 `npm sbom --sbom-format cyclonedx`가 1.5 파일을 만듭니다.
 
 ```sh
 sbom-kr check sbom.json --profile cisa-2026

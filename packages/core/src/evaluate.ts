@@ -36,7 +36,7 @@ export function evaluate(doc: Doc, format: Format, profile: Profile, inventory =
   if (!components.length) emit('EVD-01', 'build', missing(spdx ? '/packages' : '/components'))
 
   if (cisa) {
-    emit('DOC-03', 'release', author(doc, spdx))
+    emit('DOC-03', 'release', author(doc, format))
     emit('DOC-04', 'build', context(doc, spdx))
     emit('DOC-05', 'release', revision(doc, spdx))
     emit('DOC-06', 'security', signature(doc, spdx))
@@ -49,7 +49,7 @@ export function evaluate(doc: Doc, format: Format, profile: Profile, inventory =
   for (const component of target ? [target, ...components] : components) {
     if (component !== target) emit('CMP-01', 'build', identity(component, format))
     if (cisa) {
-      emit('CMP-06', 'supplier', producer(component, spdx))
+      emit('CMP-06', 'supplier', producer(component, format, component === target ? doc.metadata?.manufacture : undefined))
       emit('CMP-07', 'build', identification(component, spdx))
     } else {
       const purl = identifier(component, spdx)

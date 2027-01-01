@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "sbom-kr v0.3 comparison",
+  "title": "sbom-kr v0.4 comparison",
   "type": "object",
   "additionalProperties": false,
   "required": [

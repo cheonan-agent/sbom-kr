@@ -12,7 +12,7 @@ const PUBLIC_KEYS = new Set([
 ])
 
 // Fixed rule locations only. Do not expand the vocabulary of the raw input scan.
-const POLICY_KEYS = new Set(['originator','manufacturer','cpe','signature','lifecycles','swid'])
+const POLICY_KEYS = new Set(['originator','manufacturer','manufacture','author','cpe','signature','lifecycles','swid'])
 export function safeLocation(path: string): string {
   if (!path.startsWith('/')) return ''
   const safe: string[] = []
