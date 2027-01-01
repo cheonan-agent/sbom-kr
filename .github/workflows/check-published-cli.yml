@@ -1,0 +1,46 @@
+name: Verify published sbom-kr 0.4.0
+on:
+  push:
+    branches: [verify/cli-v0.4.0]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  install:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: '@cheonan-agent'
+      - name: Install the exact version from GitHub Packages with a fresh cache
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm install --prefix ./consumer --cache ./empty-cache --registry=https://npm.pkg.github.com --prefer-online --ignore-scripts --no-audit --no-fund --save-exact @cheonan-agent/sbom-kr@0.4.0
+        shell: bash
+      - name: Check that the registry serves the CLI file of the GitHub release
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          const lock = JSON.parse(readFileSync('consumer/package-lock.json','utf8'))
+          const entry = lock.packages['node_modules/@cheonan-agent/sbom-kr']
+          assert.equal(entry.version, '0.4.0')
+          assert.equal(new URL(entry.resolved).origin, 'https://npm.pkg.github.com')
+          // SHA-512 of sbom-kr-cli-0.4.0.tgz in the v0.4.0 release
+          assert.equal(entry.integrity, 'sha512-/JGRh+W9go9syRb3YajfFUqI5jKOnDyA7BUokct/30gsF7QI3DC/Oy4zwQHshso4g2+kQ2MG8oFsDLElh4Cfpw==')
+          console.log('Verified npm.pkg.github.com', entry.version, entry.integrity)
+          JS
+      - name: Verify the installed command against the tagged CLI and the CycloneDX 1.5 support
+        run: node scripts/check-installed.mjs "${{ github.workspace }}/consumer"
