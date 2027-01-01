@@ -1,0 +1,9 @@
+file,version,packages,edges,parsedPackages,parsedEdges,inventoryOk,creatorOk,krComponents,krExcluded,authorReviewRemoved
+express-app.bomlens.cdx.json,1.6,68,128,0,0,0,0,68,0,1
+express-app.cdxgen.cdx.json,1.6,68,128,0,0,0,0,68,0,1
+express-app.syft.cdx.json,1.6,70,128,0,0,0,0,69,1,0
+express-app.trivy.cdx.json,1.7,69,129,0,0,0,0,68,1,0
+sbom-kr.bomlens.cdx.json,1.6,37,37,0,0,0,0,37,0,1
+sbom-kr.cdxgen.cdx.json,1.6,37,37,0,0,0,0,37,0,1
+sbom-kr.syft.cdx.json,1.6,39,6,0,0,0,0,38,1,0
+sbom-kr.trivy.cdx.json,1.7,38,38,0,0,0,0,37,1,0
