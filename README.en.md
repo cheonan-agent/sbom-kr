@@ -80,7 +80,7 @@ If your team uses [GitHub Packages](https://github.com/cheonan-agent/sbom-kr/pkg
 npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.4.1
 ```
 
-[Windows and Linux installation tests for v0.4.0](https://github.com/cheonan-agent/sbom-kr/actions/runs/53136567255)
+[Windows and Linux installation tests for v0.4.1](https://github.com/cheonan-agent/sbom-kr/actions/runs/53257648691)
 
 ## Generator comparison and development
 
