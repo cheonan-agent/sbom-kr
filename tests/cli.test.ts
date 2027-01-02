@@ -1,7 +1,8 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -42,7 +43,7 @@ test('Korean CLI help and version are usable without input', () => {
   assert.match(help, /check.*로컬/)
   assert.match(help, /compare.*로컬/)
   assert.match(help, /cisa-2026/)
-  assert.equal(invoke(0, '--version').stdout.trim(), '0.4.0')
+  assert.equal(invoke(0, '--version').stdout.trim(), '0.4.1')
 })
 
 test('demo and check return 0 for warnings and 1 for blocking findings', () => {
@@ -170,6 +171,27 @@ test('I/O, invalid JSON and oversize errors never leak paths or produce a report
   writeFileSync(file, Buffer.alloc(10 * 1024 * 1024 + 1))
   assert.match(invoke(2, 'check', file).stderr, /\[SIZE\]/)
   assert.match(invoke(2, 'demo', '--out', file).stderr, /\[OUT\]/)
+})
+
+test('a result that standard output does not accept exits 2 instead of looking like a verdict', async t => {
+  const message = /^sbom-kr · \[STDOUT\] [^\n]+\n$/
+  const child = spawn(process.execPath, [cli, 'demo', '--json'], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000 })
+  child.stdout.destroy()
+  let stderr = ''
+  child.stderr.setEncoding('utf8').on('data', text => { stderr += text })
+  const [status] = await once(child, 'close')
+  assert.equal(status, 2, stderr)
+  assert.match(stderr, message)
+
+  if (!existsSync('/dev/full')) return
+  const full = openSync('/dev/full', 'w')
+  t.after(() => closeSync(full))
+  for (const args of [['demo'], ['demo', '--json'], ['demo', '--profile', 'skai-2026'], ['demo', '--compare', '--json'],
+    ['demo', '--out', join(sandbox(t), 'result')], ['--version']]) {
+    const result = spawnSync(process.execPath, [cli, ...args], { stdio: ['ignore', full, 'pipe'], encoding: 'utf8', timeout: 15000 })
+    assert.equal(result.status, 2, args.join(' ') + '\n' + result.stderr)
+    assert.match(result.stderr, message)
+  }
 })
 
 test('ambiguous and unknown options are refused without quoting user data', () => {

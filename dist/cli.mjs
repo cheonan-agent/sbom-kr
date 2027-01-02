@@ -2038,13 +2038,28 @@ var USERINFO = /(?<![a-z])[a-z][a-z0-9+.-]{0,31}:\/\/([^\s<>"/?#\\]*)@(?!sha(?:2
 var DOMAIN_LOGIN = /(?<=[a-z0-9+.-]):\/\/[^\s:/@?#"'<>\\]{0,64}\\[^\s:/@?#"'<>\\]{0,256}:([^\s"'<>@]{1,256})@(?=[a-z0-9[])/gi;
 var HOST = /(?:[a-z0-9-]{1,63}\.){1,32}[a-z]{2,63}(?![a-z0-9-])|\d{1,3}(?:\.\d{1,3}){3}(?![\d.])|[a-z0-9.-]{1,253}(?::\d|\/)|\[/;
 var LOOSE_LOGIN = new RegExp(
-  /(?<=[a-z0-9+.-]):\/\/(?!\[)[^\s:/@?#"'<>\\]{0,256}:(?!\/|\d{1,5}(?!\w))/.source + /([^\s"'<>@]{1,256})(?<!\.git)@(?!sha(?:256|384|512):)/.source + "(?=" + HOST.source + ")",
+  /(?<=[a-z0-9+.-]):\/\/(?!\[)[^\s:/@?#"'<>\\]{0,256}:(?!(?<=:\/\/[a-z]:)\/|\d{1,5}(?!\w))/.source + /([^\s"'<>@]{1,256})(?<!\.git)@(?!sha(?:256|384|512):)/.source + "(?=" + HOST.source + ")",
   "gi"
 );
 var ORACLE_LOGIN = /jdbc:oracle:(?:thin|oci8?):[^\s/@"'<>]{1,128}\/([^\s@"'<>]{1,128})@/gi;
+var SERVICE_LOGIN = new RegExp(
+  /(?<![a-z])(?:postgres(?:ql)?|mysql|mariadb|sqlserver|mssql|mongodb(?:\+srv)?|rediss?|amqps?|mqtts?|ldaps?|smtps?)/.source + /:\/\/(?!\[)[^\s:/@?#"'<>\\]{0,256}:(?!\d{1,5}(?!\w))((?:(?!:\/\/)[^\s"'<>]){1,256})@(?=[a-z0-9[])/.source,
+  "gi"
+);
 var PASSWORD_PARAM = /[?&;](?:[a-z0-9]{1,32}[_.-]){0,4}(?:password|passwd|pwd)=([^\s&;"'<>#]{1,512})/gi;
 var TOKEN_PARAM = /[?&;](?:[a-z0-9]{1,32}[_.-]){0,4}(?:token|sig|signature|api[_-]?key|secret)=([\w%.~+/=-]{16,512})/gi;
-var SECRET = /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{22}|glpat-[\w-]{20}|npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])|pypi-AgEIcHlwaS5vcmc[\w-]{16}|dckr_pat_[\w-]{20}|xox[abeprs]-[\w-]{10}|(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z]))|-----BEGIN (?:[A-Z0-9]{1,16} ){0,4}PRIVATE KEY-----/;
+var setting = (name, value) => new RegExp("(" + name + ")(?=[ \\t]{0,4}=)" + /(?<=(?:^|["'?&#,]|=[ \t]{0,4}[^\s,;=]{0,256}[ \t,])[ \t]{0,8}[\w.-]{1,72}|;[\w\s.:-]{1,72})/.source + /(?:=(?!=)|[ \t]{1,4}=[ \t]{1,4})(?:\\?["'])?/.source + "(" + value.source + ")", "gi");
+var PASSWORD_SETTING = setting("password|passwd|pwd", /(?:[^\s;"'<>,&]|[,&](?![\w .-]{1,40}=|\w{2,8};)){1,512}/);
+var TOKEN_SETTING = setting("(?<!publickey)token|api[_-]?key|secret", /[\w%.~+/=-]{16,512}/);
+var SECRET = new RegExp("(?<![A-Za-z0-9])(?:" + [
+  /gh[pousr]_(?:[A-Za-z0-9]{36}|(?:\w{1,32}_)?eyJ[\w-]{10})|github_pat_\w{22}/,
+  /glpat-[\w-]{20}|gl(?:oas|dt|rt|rtr|cbt|jsrt|ptt|ft|imt|agent|wt|soat|ffct|hcat)-(?=[\w-]{0,19}[0-9A-Z])[\w-]{20}/,
+  /npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])|pypi-(?:AgEIcHlwaS5vcmc|AgENdGVzdC5weXBpLm9yZw)[\w-]{16}|dckr_[po]at_[\w-]{20}/,
+  /(?:xox[abeprs]|xwfp|(?<=xoxe\.)xapp)-[\w-]{10}|xapp-\d-[A-Z0-9]{6,32}-\d{6}|(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])/
+].map((kind) => kind.source).join("|") + ")|" + [
+  /-----BEGIN (?:[A-Z0-9]{1,16} ){0,4}PRIVATE KEY(?: BLOCK)?-----/,
+  /---- BEGIN SSH2 (?:ENCRYPTED )?PRIVATE KEY ----|PuTTY-User-Key-File-\d/
+].map((kind) => kind.source).join("|"));
 var TOKEN = /(?:^|[_-])(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{20}/i;
 var PURL_VERSION = /^(pkg:[a-z][\w.+-]*\/[^\s?#:]+)@(?![^\s?#:@/]*%(?:2f|5c))[^\s?#:@/]+(?=[?#]|$)/i;
 function decoded(text) {
@@ -2059,28 +2074,44 @@ function privateAddress(text) {
   }
   return false;
 }
-function placeholder(value) {
-  return /^(?:[<{*]|\$[{(]|%[a-z_]\w*%|x{3,}$|\.{3}|your[_-])/i.test(decoded(value));
-}
+var BLANK = String.raw`%[a-z_]\w*%(?![0-9a-f]{2})|x{3,}$|\.{3}|your[_-]`;
+var PLACEHOLDER = new RegExp(String.raw`^(?:[<{*]|\$[{(]|${BLANK})`, "i");
+var END = String.raw`[),.\]}\\]{0,4}$`;
+var REFERENCE = new RegExp([
+  String.raw`\$[{(]`,
+  // ${DB}, ci-$(date)
+  String.raw`^(?:${BLANK}|\*(?:\*|$)|\{(?:\{|.*\}|[\w.]*[[(]?$)|%\()`,
+  // %DB%, ****, {password}, %(password)s
+  String.raw`^[$:@]?[a-z_./-]{0,64}(?:pass|pwd|secret)[a-z_./-]{0,64}${END}`,
+  // :password, your_password, form.password, /run/secrets/db
+  String.raw`^(?:\$[\w:]+|[a-z_][\w.]*[[(]|null|none|true|false|%?\w|\W)?${END}`,
+  // $DB, $env:DB, getenv("DB"), settings["db"], %s, ?
+  String.raw`^[a-z][a-z0-9+.-]*:\/\/|^\d+[.:]\d[\w.:+~=-]*$`
+  // env://DB, the version in passwd=1:4.13 and base-passwd=3.6.3
+].join("|"), "i");
+var placeholder = (value) => PLACEHOLDER.test(decoded(value));
+var reference = (name, value) => REFERENCE.test(decoded(value)) || name === "PWD" && /^(?:[/~]|[a-z]:[\\/])/i.test(value);
 var mayHoldLogin = (text) => text.includes("@") && text.includes(":");
 function credential(text) {
   if (mayHoldLogin(text)) {
     for (const match of text.matchAll(USERINFO)) {
       if (/:./.test(match[1]) || TOKEN.test(match[1])) return true;
     }
-    for (const pattern of [DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN]) {
+    for (const pattern of [DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN, SERVICE_LOGIN]) {
       for (const match of text.matchAll(pattern)) if (!placeholder(match[1])) return true;
     }
   }
   if (text.includes("=")) {
     for (const match of text.matchAll(PASSWORD_PARAM)) if (!placeholder(match[1])) return true;
+    for (const [, name, value] of text.matchAll(PASSWORD_SETTING)) if (!reference(name, value)) return true;
     for (const match of text.matchAll(TOKEN_PARAM)) if (/\d/.test(match[1]) && !placeholder(match[1])) return true;
+    for (const [, name, value] of text.matchAll(TOKEN_SETTING)) if (/\d/.test(value) && !reference(name, value)) return true;
   }
   return false;
 }
 function outsideLogins(text) {
   if (!mayHoldLogin(text)) return text;
-  return [USERINFO, DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN].reduce((rest, pattern) => rest.replace(pattern, " "), text);
+  return [USERINFO, DOMAIN_LOGIN, LOOSE_LOGIN, ORACLE_LOGIN, SERVICE_LOGIN].reduce((rest, pattern) => rest.replace(pattern, " "), text);
 }
 function hasEmail(text) {
   const raw = outsideLogins(text);
@@ -2135,8 +2166,8 @@ function inspectPrivacy(doc) {
 }
 
 // packages/core/src/index.ts
-var VERSION = "0.4.0";
-var POLICY_VERSION = "0.4.0";
+var VERSION = "0.4.1";
+var POLICY_VERSION = "0.4.1";
 var errors = {
   SIZE: "파일 크기가 10 MiB를 초과했습니다.",
   UTF8: "UTF-8 인코딩으로 다시 저장하세요.",
@@ -2154,6 +2185,7 @@ var errors = {
   PRIVACY_LIMIT: "공개 전 검토 대상이 50,000건을 초과했습니다.",
   IO: "입력 파일 또는 읽기 권한을 확인하세요.",
   OUT: "출력할 새 폴더 경로와 쓰기 권한을 확인하세요. 기존 폴더에는 쓰지 않습니다.",
+  STDOUT: "결과를 표준 출력에 끝까지 쓰지 못했습니다. 디스크의 남은 공간과 출력을 받는 명령을 확인하세요.",
   USAGE: "사용법은 --help로 확인하세요.",
   PROFILE: PROFILES.join(", ") + " 중 하나를 지정하세요.",
   INTERNAL: "검사를 완료하지 못했습니다. 파일 형식이나 실행 환경을 확인하세요."
@@ -2665,6 +2697,11 @@ function main(args) {
   }
   return report.exitCode;
 }
+process.stdout.on("error", () => {
+  if (process.exitCode === 2) return;
+  process.exitCode = 2;
+  console.error("sbom-kr · " + errorMessage(new InputError("STDOUT")));
+});
 try {
   process.exitCode = main(process.argv.slice(2));
 } catch (error) {

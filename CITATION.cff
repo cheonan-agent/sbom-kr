@@ -6,7 +6,7 @@ url: "https://cheonan-agent.github.io/sbom-kr/"
 type: software
 authors:
   - name: "sbom-kr"
-version: 0.4.0
+version: 0.4.1
 license: Apache-2.0
 keywords:
   - SBOM

@@ -24,6 +24,8 @@ sbom-kr demo --compare
 
 The CISA check exits with `0`. **Exit code `1` is expected for the comparison** because the medical procurement example requires a supplier for every component. [Read the results](#cisa-2026-and-profile-comparison)
 
+**We do not publish sbom-kr on npmjs.com.** A package with this name there is not ours. Install from the URL above, and do not run `npx sbom-kr` or `npm install sbom-kr`.
+
 ### Check your own file
 
 Drop an SPDX 2.3 or CycloneDX 1.5, 1.6 or 1.7 JSON file into the checker, or replace `sbom.json` with your local file path. CycloneDX 1.5, which npm’s built-in `npm sbom --sbom-format cyclonedx` writes, needs sbom-kr 0.4.0 or later.

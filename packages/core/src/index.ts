@@ -3,8 +3,8 @@ import { parseInput } from './input.ts'
 import { inspectPrivacy, safeLocation } from './privacy.ts'
 import { appliedRules, PROFILES, InputError, type Flag, type Finding, type Profile, type Report, type Comparison, type ReportHeader } from './types.ts'
 
-export const VERSION = '0.4.0'
-export const POLICY_VERSION = '0.4.0'
+export const VERSION = '0.4.1'
+export const POLICY_VERSION = '0.4.1'
 
 const errors: Record<string, string> = {
   SIZE:'파일 크기가 10 MiB를 초과했습니다.', UTF8:'UTF-8 인코딩으로 다시 저장하세요.',
@@ -17,6 +17,7 @@ const errors: Record<string, string> = {
   NOT_READY:'생성 대기 응답입니다. GitHub에서 완성된 SBOM 파일을 내려받으세요.',
   PRIVACY_LIMIT:'공개 전 검토 대상이 50,000건을 초과했습니다.',
   IO:'입력 파일 또는 읽기 권한을 확인하세요.', OUT:'출력할 새 폴더 경로와 쓰기 권한을 확인하세요. 기존 폴더에는 쓰지 않습니다.',
+  STDOUT:'결과를 표준 출력에 끝까지 쓰지 못했습니다. 디스크의 남은 공간과 출력을 받는 명령을 확인하세요.',
   USAGE:'사용법은 --help로 확인하세요.', PROFILE:PROFILES.join(', ')+' 중 하나를 지정하세요.',
   INTERNAL:'검사를 완료하지 못했습니다. 파일 형식이나 실행 환경을 확인하세요.'
 }

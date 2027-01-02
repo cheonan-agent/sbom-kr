@@ -11,7 +11,7 @@ body:
     id: context
     attributes:
       label: 도구 버전 · 형식 · 정책 · 규칙 ID 또는 문서명
-      placeholder: "0.4.0 · CycloneDX 1.7 · skt-example · CMP-04"
+      placeholder: "0.4.1 · CycloneDX 1.7 · skt-example · CMP-04"
     validations:
       required: true
   - type: textarea

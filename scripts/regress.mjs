@@ -39,8 +39,8 @@ try {
       for (const [i, profile] of profiles.entries()) {
         const report = run(current, file, profile)
         assert.deepEqual(report, comparison.reports[i])
-        assert.equal(report.engineVersion, '0.4.0')
-        assert.equal(report.policyVersion, '0.4.0')
+        assert.equal(report.engineVersion, '0.4.1')
+        assert.equal(report.policyVersion, '0.4.1')
         const prior = profile !== 'cisa-2026'
         if (prior) {
           assert.deepEqual(run(baseline, file, profile), {...report, engineVersion:'0.2.0', policyVersion:'0.2.0'})

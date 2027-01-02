@@ -1,5 +1,12 @@
 # 변경 이력
 
+## 0.4.1 · 보안 수정 · 릴리스 전
+
+- **더 많은 형태의 인증정보를 SHR-01로 차단합니다.** 세미콜론 뒤에 공백이 있거나 비밀번호가 맨 앞에 오는 연결 문자열, 공백이나 쉼표로 구분한 설정, 한글로 시작하는 비밀번호, 새 형식의 GitHub 토큰, GitLab·Docker Hub·Slack의 다른 토큰, PGP 개인키를 찾습니다. 0.4.0 이하로 검사한 파일은 외부에 보내기 전에 다시 검사하세요. [찾는 형태와 한계](docs/rules.md#shr-01--shr-02--shr-03)
+- **결과를 끝까지 출력하지 못하면 종료 코드 2로 끝납니다.** 디스크가 가득 차거나 출력을 받던 명령이 먼저 끝나면 0.4.0은 결과가 잘려도 0이나 1을 반환했습니다.
+- npmjs.com에는 sbom-kr을 배포하지 않는다는 안내를 [README](README.md#github-로그인-없이-cli-설치)에 넣었습니다.
+- [보고서 스키마](contracts/README.md#041-판정-변경)는 그대로지만 같은 파일의 종료 코드가 달라질 수 있습니다.
+
 ## 0.4.0 · CycloneDX 1.5 · 2027-01-01
 
 - **CLI와 웹에서 CycloneDX 1.5 JSON을 검사합니다.** npm에 내장된 `npm sbom --sbom-format cyclonedx`의 출력을 그대로 읽습니다. 의료기기 입찰 예시가 참고한 [제안요청서](https://www.g2b.go.kr/pn/pnz/pnza/UntyAtchFile/downloadFile.do?bfSpecRegNo=R26BD00293033&fileSeq=1&fileType=BFDTL#page=13)도 1.5 이상을 받습니다.

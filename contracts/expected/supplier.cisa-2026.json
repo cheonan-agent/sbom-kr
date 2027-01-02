@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1",
-  "engineVersion": "0.4.0",
-  "policyVersion": "0.4.0",
+  "engineVersion": "0.4.1",
+  "policyVersion": "0.4.1",
   "profile": "cisa-2026",
   "format": "CycloneDX-1.6",
   "componentCount": 2,

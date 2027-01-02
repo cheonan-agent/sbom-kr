@@ -122,6 +122,13 @@ function main(args: string[]): number {
   return report.exitCode
 }
 
+// A full disk or a closed pipe can cut off the result. Codes 0 and 1 would then look
+// like a finished check. Node reports these errors after main has returned.
+process.stdout.on('error', () => {
+  if (process.exitCode === 2) return
+  process.exitCode = 2
+  console.error('sbom-kr · ' + errorMessage(new InputError('STDOUT')))
+})
 try {
   process.exitCode = main(process.argv.slice(2))
 } catch (error) {
