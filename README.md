@@ -2,7 +2,7 @@
 
 SBOM을 보내기 전에 **CISA 2026 등 네 가지 기준**으로 보완할 항목을 비교하고, 담당자별 한국어 요청서를 만듭니다. 파일은 내 기기에서만 처리합니다.
 
-[**웹에서 예제 열기**](https://cheonan-agent.github.io/sbom-kr/) · [v0.4.0 릴리스](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.4.0) · [오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/sbom-kr-0.4.0.zip) · [English](README.en.md)
+[**웹에서 예제 열기**](https://cheonan-agent.github.io/sbom-kr/) · [v0.4.1 릴리스](https://github.com/cheonan-agent/sbom-kr/releases/tag/v0.4.1) · [오프라인 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.1/sbom-kr-0.4.1.zip) · [English](README.en.md)
 
 ## 30초 만에 써 보기
 
@@ -14,10 +14,10 @@ SBOM을 보내기 전에 **CISA 2026 등 네 가지 기준**으로 보완할 항
 
 ### GitHub 로그인 없이 CLI 설치
 
-[지원하는 Node.js](#cli로-검사하기)와 npm이 있다면 아래 세 줄로 v0.4.0을 전역에 설치하고 같은 예제를 실행할 수 있습니다.
+[지원하는 Node.js](#cli로-검사하기)와 npm이 있다면 아래 세 줄로 v0.4.1을 전역에 설치하고 같은 예제를 실행할 수 있습니다.
 
 ```sh
-npm install -g --ignore-scripts https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/sbom-kr-cli-0.4.0.tgz
+npm install -g --ignore-scripts https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.1/sbom-kr-cli-0.4.1.tgz
 sbom-kr demo --profile cisa-2026
 sbom-kr demo --compare
 ```
@@ -37,9 +37,9 @@ sbom-kr compare sbom.json --out review-01
 
 두 번째 명령은 새 폴더 `review-01`에 비교표(`comparison.md`)와 네 기준의 보고서(`comparison.json`)를 저장합니다. 단일 검사에서 `--out review-02`를 붙이면 `report.json`과 한국어 보완 요청서(`request.md`)가 생깁니다. 저장할 때마다 새 폴더 이름을 지정하세요.
 
-**오프라인에서는** [v0.4.0 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/sbom-kr-0.4.0.zip)을 풀고 `dist/sbom-kr.html`을 Chrome이나 Edge로 여세요. [체크섬](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.0/SHA256SUMS) · [사내 자료 사용 안내](SECURITY.md)
+**오프라인에서는** [v0.4.1 ZIP](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.1/sbom-kr-0.4.1.zip)을 풀고 `dist/sbom-kr.html`을 Chrome이나 Edge로 여세요. [체크섬](https://github.com/cheonan-agent/sbom-kr/releases/download/v0.4.1/SHA256SUMS) · [사내 자료 사용 안내](SECURITY.md)
 
-> **0.1.0 사용자께** · 일부 URL에 포함된 인증정보를 놓치던 문제를 0.1.1에서 고쳤습니다. 외부에 보내기 전에 최신 버전으로 다시 검사하세요. 모든 형태의 비밀을 찾지는 못하므로 원본도 직접 확인하세요. [수정 내용과 한계](verification/security-audit.md)
+> **0.4.0 이하 사용자께** · 0.4.1은 이전 버전이 놓치던 형태의 인증정보를 더 찾습니다. 외부에 보낼 파일은 0.4.1 이상으로 다시 검사하세요. 모든 형태의 비밀을 찾지는 못하므로 원본도 직접 확인하세요. [찾는 형태와 한계](docs/rules.md#shr-01--shr-02--shr-03)
 
 ## GitHub에서 받은 SBOM을 그대로 보내도 될까요?
 
@@ -143,7 +143,7 @@ npm run bench
 [GitHub Packages](https://github.com/cheonan-agent/sbom-kr/pkgs/npm/sbom-kr)를 쓰는 팀은 [레지스트리 인증](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages) 후 아래 명령으로 설치할 수 있습니다. [맨 위의 공개 릴리스 설치 방법](#github-로그인-없이-cli-설치)에는 이 인증이 필요 없습니다.
 
 ```sh
-npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.4.0
+npm install -g --ignore-scripts --registry=https://npm.pkg.github.com @cheonan-agent/sbom-kr@0.4.1
 ```
 
 [Windows·Linux에서 v0.4.0을 설치해 검증한 기록](https://github.com/cheonan-agent/sbom-kr/actions/runs/53136567255)
