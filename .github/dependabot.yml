@@ -1,0 +1,10 @@
+# Actions that are pinned to a commit get no security alerts. Look for new versions instead.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
