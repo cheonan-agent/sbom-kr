@@ -126,6 +126,69 @@ test('credentials block with raw special characters, in connection strings and a
   ]) assert.deepEqual(inspectPrivacy({ url }).map(f => [f.id, f.level]), [['SHR-01', 'block']], url)
 })
 
+test('connection strings block with spaces, with the password first and as separate pairs', () => {
+  const secret = 'PRIVATE_MARKER7'
+  const long = 'a1b2c3d4e5f6a7b8c9d0'
+  for (const value of [
+    'Server=db.example.org; User Id=app; Password=' + secret + ';', 'Server=db.example.org;User Id=app;Password = ' + secret,
+    'Password=' + secret + ';Server=db.example.org;User Id=app', 'Driver={ODBC}; Server=db.example.org; Uid=app; Pwd=' + secret,
+    'Data Source=app.accdb;Jet OLEDB:Database Password=' + secret, 'Server=db.example.org;\n  Password=' + secret,
+    'host=db.example.org port=5432 user=app password=' + secret + ' dbname=app', "host=db user='a b' password='" + secret + "'",
+    'password=' + secret + ' host=db.example.org', 'host = db user = app password = ' + secret, 'cache.example.org:6380,password=' + secret + ',ssl=True',
+    'Server=db; Password=pass#1;', 'Server=db; Password=,a&b;', 'user=app password={a9!x host=db',
+    'PlainLoginModule required username="app" password="' + secret + '";', 'DB_PASSWORD=' + secret, 'DB_PASSWORD=\\"' + secret + '\\"',
+    'jdbc:postgresql://db.example.org/app?user=app&sslpassword=' + secret,
+    'pkg:generic/lib@1.0.0?note=' + encodeURIComponent('Server=db.example.org; Password=' + secret),
+    'https://example.org/?accessToken=' + long, 'https://example.org/#access_token=' + long,
+    'Endpoint=https://example.org; Client Secret=' + long, 'clientId="app" clientSecret="' + long + '"',
+  ]) assert.deepEqual(inspectPrivacy({ value }).map(f => [f.id, f.level]), [['SHR-01', 'block']], value)
+})
+
+test('percent-encoded passwords block whichever letter they start with', () => {
+  for (const password of ['가나다123', 'étoile-42', '密码-42', 'пароль42', '%가나다']) {
+    const value = encodeURIComponent(password)
+    for (const url of [
+      'https://example.org/?password=' + value, 'jdbc:postgresql://db.example.org/app?user=app&password=' + value,
+      'jdbc:oracle:thin:app/' + value + '@db.example.org:1521:ORCL', 'https://app:' + value + '#1@db.example.org/app',
+      'Server=db.example.org; Password=' + value,
+    ]) assert.deepEqual(inspectPrivacy({ url }).map(f => f.id), ['SHR-01'], url)
+  }
+  for (const value of ['%DB_PASS%', '%PASSWORD%', '%25PASSWORD%25', '%EA_PASS%']) {
+    assert.deepEqual(inspectPrivacy({ value: 'https://example.org/?password=' + value }), [], value)
+  }
+})
+
+test('every token kind of the listed services and every private key header blocks', () => {
+  const id = (length: number) => 'a1B2c3D4e5F6'.repeat(8).slice(0, length)
+  const jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJleGFtcGxlIn0.' + id(43)
+  for (const token of [
+    'ghp_' + id(36), 'gho_' + id(36), 'ghu_' + id(36), 'ghs_' + id(36), 'ghr_' + id(76), 'ghs_1234567_' + jwt, 'ghs_' + jwt,
+    'github_pat_' + id(22) + '_' + id(59),
+    ...['glpat', 'gloas', 'gldt', 'glrt', 'glrtr', 'gljsrt', 'glptt', 'glft', 'glimt', 'glagent', 'glwt', 'glsoat', 'glffct', 'glhcat']
+      .map(prefix => prefix + '-' + id(20)), 'glcbt-64_' + id(20), 'glrt-t1_' + id(20),
+    'npm_' + id(36), 'pypi-AgEIcHlwaS5vcmc' + id(40), 'pypi-AgENdGVzdC5weXBpLm9yZw' + id(40), 'dckr_pat_' + id(27), 'dckr_oat_' + id(27),
+    'xoxb-123456789012-123456789012-' + id(24), 'xoxe.xoxp-1-' + id(40), 'xoxe-1-' + id(40), 'xwfp-123456789012-' + id(24),
+    'xapp-1-A0123456789-1234567890123-' + id(64), 'xoxe.xapp-1-' + id(40), 'AKIA' + 'A1B2C3D4E5F6G7H8', 'ASIA' + 'A1B2C3D4E5F6G7H8',
+    '-----BEGIN RSA PRIVATE KEY-----', '-----BEGIN ENCRYPTED PRIVATE KEY-----', '-----BEGIN PGP PRIVATE KEY BLOCK-----',
+    '---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----', 'PuTTY-User-Key-File-3: ssh-ed25519',
+  ]) for (const value of [token, 'used ' + token + ' for checkout', encodeURIComponent(token)]) {
+    assert.deepEqual(inspectPrivacy({ value }).map(f => [f.id, f.level]), [['SHR-01', 'block']], value)
+  }
+})
+
+test('a raw special character in the password blocks also in first place or when a short host name follows', () => {
+  const secret = 'PRIVATE_MARKER'
+  for (const url of ['https://app:/' + secret + '@db.example.org/app', 'mysql://app:/' + secret + '@db.example.org/app',
+    'postgres://app:p#' + secret + '@db', 'redis://:p/' + secret + '@localhost', 'mongodb+srv://app:p?a@' + secret + '@db',
+    'amqps://app:p/' + secret + '@[::1]']) {
+    assert.deepEqual(inspectPrivacy({ url }).map(f => f.id), ['SHR-01'], url)
+  }
+  for (const url of ['postgres://db:5432/app?contact=@team', 'mysql://db.example.org/app@replica', 'redis://cache:6379/0#a@b',
+    'mqtt://broker:topic/@', 'amqp://queue:orders/a,https://name@server', 'file://C:/repo/node_modules/@scope/lib/index.js']) {
+    assert.deepEqual(inspectPrivacy({ url }), [], url)
+  }
+})
+
 test('ports, image digests, Git references, templates and masked values are not credentials', () => {
   const digest = 'sha256:' + 'a1'.repeat(32)
   for (const url of [
@@ -137,6 +200,25 @@ test('ports, image digests, Git references, templates and masked values are not 
     'https://example.org/badge.svg?token=ABC123XYZ9', 'https://example.org/?token=YOUR_ACCESS_TOKEN_12', 'npm_config_registry',
     '-----BEGIN CERTIFICATE-----', '-----BEGIN PUBLIC KEY-----',
   ]) assert.deepEqual(inspectPrivacy({ url }), [], url)
+})
+
+test('variables, code, assembly names and package names are not credentials', () => {
+  for (const value of [
+    'DB_PASSWORD=$DB_PASSWORD', 'DB_PASSWORD="$db_password"', 'DB_PASSWORD=${{ secrets.DB_PASSWORD }}', 'DB_PASSWORD=\\"${DB_PASSWORD}\\"',
+    'PASSWORD=$(openssl rand -hex 16)', 'PASSWORD=ci-$(date +%s)', '$env:PASSWORD', 'PASSWORD=$env:PASSWORD', 'x=1 -password=env://ADMIN_PW',
+    'DB_PASSWORD=/run/secrets/db_password', 'host=$HOST user=$USER password=$1', 'user=%s password=%s', 'user=%(user)s password=%(password)s',
+    'Server=db; Password=***;', 'Server=db; Password=<password>;', 'Server=db; Password={password};', 'Server=db; Password=%PASSWORD%;',
+    'Server=db; Password=your_password;', 'Server=db; Password=;Database=app', 'cache:6380,password=,ssl=True', 'cache:6380,password=xxxx,ssl=True',
+    'user=app password= dbname=app', "user=app password='' dbname=app", 'password=null', 'password=', 'https://example.org/?user=app&amp;password=&amp;host=db',
+    'UPDATE users SET name=?, password=? WHERE id=?', 'UPDATE users SET name=:name, password=:password', 'name=@name, password=@password',
+    'if (a == b && password == "x")', '; string password = passwordBox.Password;', '; options.Password = Configuration["db"];',
+    'PWD=/work/app', 'HOME=/root PWD=/work OLDPWD=/work/app', 'PWD=C:\\work\\app', 'password must have 8 characters, see /docs?topic=password',
+    'System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089', 'name=lib;PublicKeyToken=b77a5c561934e089',
+    'passwd=1:4.13+dfsg1-4ubuntu3.2', 'base-passwd=3.6.3build1', 'zxcvbn-password==1.2.3', 'x=1 example-token=1.2.3=py39h06a4308_0',
+    'accessToken=ask-the-platform-team',
+    'next token = the value from the last page', 'xapp-symbolic-icons-common', 'glrt-detection-algorithms-for-radar', 'glft-something',
+    'ghs_hazard_statement_codes_and_pictograms_2026', '-----BEGIN PGP PUBLIC KEY BLOCK-----', '---- BEGIN SSH2 PUBLIC KEY ----',
+  ]) assert.deepEqual(inspectPrivacy({ value }), [], value)
 })
 
 test('plain user names and Git remotes are not credentials or mailboxes, also when encoded', () => {
